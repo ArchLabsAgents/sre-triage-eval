@@ -1,0 +1,114 @@
+# Portability: running on an app this repo did not prepare
+
+Everything else in this repository measures on HotelReservation, deployed and torn down by
+AIOpsLab. This directory answers a narrower question first: do fault injection and alert
+detection work on an application that is already running, that the harness did not deploy, and
+that it is not allowed to delete?
+
+## What runs
+
+`scenarios/run_portability.py` takes a namespace and one deployment and produces one JSON file:
+
+1. **Quiet control.** Nothing is injected for 10 minutes. No alert may fire in the namespace.
+2. **Benign-change control.** The deployment is restarted, a normal rollout and not a fault, and
+   watched for 5 minutes. No alert may fire. A rule that pages on every deploy fails here.
+3. **Faults.** Each family in `adapters/generic_faults.py` is injected once. The app must read
+   settled before every injection, alerts are scoped to the namespace, and recovery is read back.
+
+| family | what it does to the deployment |
+|---|---|
+| `unschedulable_pod` | nodeSelector pins a node that does not exist |
+| `bad_command` | the first container's command is a binary that is not in the image |
+| `bad_image` | the first container's image points at a registry that cannot resolve |
+
+Each fault lands as a new revision of the same deployment and is recovered with
+`kubectl rollout undo` to the revision recorded before the patch. The injector never creates or
+deletes anything, and `cleanup()` only undoes a fault it left active.
+
+The run passes when both controls stayed quiet and every fault was injected, got a verdict and
+was recovered. A fault that no rule caught is a finding about the rules, not a failed run.
+
+## Install and run
+
+```bash
+bash tools/triage-eval/portability/install_second_app.sh        # kind + monitoring + the app, timed
+
+kubectl -n monitoring port-forward svc/sslm-kube-prometheus-alertmanager 19093:9093 &
+kubectl -n monitoring port-forward svc/sslm-kube-prometheus-prometheus 19090:9090 &
+
+cd tools/triage-eval
+python scenarios/run_portability.py --namespace boutique --deployment productcatalogservice \
+    --alertmanager-url http://127.0.0.1:19093 --prometheus-url http://127.0.0.1:19090 \
+    --out portability.json
+```
+
+The install script needs no AIOpsLab clone. It writes one JSON line per step with its duration.
+On a cluster that already has the app and a Prometheus with kube-state-metrics, skip it and point
+the two URLs at the existing stack.
+
+## First run: Online Boutique, 2026-12-04
+
+Target: [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo) v0.10.2,
+applied from its own release manifest without changes, deployment `productcatalogservice` (one
+replica). Cluster: kind v0.32.0, Kubernetes v1.36.1, arm64, on a laptop. Alert rules: the frozen
+set in `kube-prometheus-stack/`, unchanged. Raw files are in
+[`evidence/online-boutique-20261204/`](evidence/online-boutique-20261204/).
+
+**Install: 276 seconds**, no manual step.
+
+| step | seconds |
+|---|---|
+| create the kind cluster | 59 |
+| kube-prometheus-stack and the symptom rules | 64 |
+| apply the app manifest | 2 |
+| wait until every deployment is Available | 151 |
+
+**Runs:** three in a row on the same cluster, nothing reinstalled between them.
+
+| step | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| quiet control, 600 s | quiet | quiet | quiet |
+| benign restart, 300 s | quiet | alerted: `InfoInhibitor` only | quiet |
+| `bad_command` | KubePodNotReady, 150 s | KubePodNotReady, 152 s | KubePodNotReady, 152 s |
+| `bad_image` | KubePodNotReady, 151 s | KubePodNotReady, 152 s | KubePodNotReady, 152 s |
+| `unschedulable_pod` | KubePodNotReady, 136 s | KubePodNotReady, 166 s | KubePodNotReady, 155 s |
+| every fault recovered by `rollout undo` | yes | yes | yes |
+| wall clock | 36 min | 35 min | 36 min |
+
+After each run the deployment was back on `RollingUpdate` with one ready replica.
+
+**What run 2 found.** The benign restart was scored "alerted", and the only alert was
+`InfoInhibitor`. That is a kube-prometheus meta-alert with severity `none`: it fires whenever an
+info-severity alert is pending or firing in a namespace, and exists to drive inhibition, not to
+notify anyone. Here the restarted pod was CPU-throttled while starting, `CPUThrottlingHigh`
+(info) went pending, and `InfoInhibitor` fired. The observation code only dropped `Watchdog`.
+HotelReservation sets no CPU limits, so the lab never saw this. The same gap could have scored a
+fault "detected" on `InfoInhibitor` alone. It did not in runs 1 and 2: every detection there
+names `KubePodNotReady`.
+
+The runner now wraps the alert gateway in `MetaAlertFilter`, which drops `InfoInhibitor` from
+firing reads and writes every alert it dropped to `ignored_alerts` in the output. This rule was
+added after seeing run 2, so run 2 stays in the evidence as it was scored, and run 3 is the first
+run under the rule.
+In run 3 `InfoInhibitor` did not fire, so the filter dropped nothing there: the rule is
+covered by its unit tests, not yet by a live run.
+
+**Code that had to change to run on a second app:** the injector (the existing one deploys and
+deletes the app through AIOpsLab) and the meta-alert filter above. The settle gate, the
+namespace scoping and the detection loop (`run_r1a`) ran as they are.
+
+## What this does not show
+
+- **One symptom.** All three faults leave the pod not ready, and one rule, `KubePodNotReady`,
+  caught all of them. A fault that degrades the service while every pod stays ready (a bad
+  config value, a dependency that answers slowly) is not in the generic set yet, and that is the
+  kind of fault a pod-level rule misses.
+- **One injection per family, one deployment, one replica.** This is a can-it-run check, not an
+  admission run and not a detection rate.
+- **kind, not a managed cluster.** Nothing here ran on EKS, GKE or AKS.
+- **No notification delivery.** Detection is read from Alertmanager's API. Whether the
+  notification reaches a receiver is not measured in this run.
+- **No rule comparison.** The run measures the rules that are loaded. Comparing a current rule
+  with a candidate rule on the same faults is not implemented.
+- **No agent.** No model triaged these alerts. The fault table and the scorer still only know
+  the HotelReservation cause classes.

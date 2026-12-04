@@ -1,0 +1,190 @@
+{
+  "complete": true,
+  "controls": [
+    {
+      "detail": {},
+      "error": null,
+      "name": "quiet",
+      "settle": {
+        "clean_for_seconds": 60.02047610282898,
+        "decided_at": 1796386538.5936902,
+        "last_dirty": [
+          "alert InfoInhibitor firing pod=None"
+        ],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796386298.31171
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 600.0287659168243
+    },
+    {
+      "detail": {
+        "restarted": true,
+        "rollout": "ready"
+      },
+      "error": null,
+      "name": "benign_restart",
+      "settle": {
+        "clean_for_seconds": 60.02639603614807,
+        "decided_at": 1796387198.683968,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796387138.657572
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 300.01851201057434
+    }
+  ],
+  "families": [
+    {
+      "alert_observed_at": "2026-12-04T12:35:11.749216+00:00",
+      "error": null,
+      "family": "bad_command",
+      "inject_started_at": "2026-12-04T12:32:41.279505+00:00",
+      "injected": true,
+      "observed_alerts": [
+        {
+          "alertname": "KubePodNotReady",
+          "fingerprint": "a1cd425163ea837e",
+          "labels": {
+            "alertname": "KubePodNotReady",
+            "job": "kube-state-metrics",
+            "namespace": "boutique",
+            "pod": "productcatalogservice-755785865-xsqf2",
+            "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+            "severity": "warning"
+          }
+        }
+      ],
+      "recover_detail": {
+        "family": "bad_command",
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "2",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "seconds_to_alert": 150.469711,
+      "settle": {
+        "clean_for_seconds": 60.02447199821472,
+        "decided_at": 1796387561.243138,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796387501.218666
+      },
+      "verdict": "detected"
+    },
+    {
+      "alert_observed_at": "2026-12-04T12:43:46.259696+00:00",
+      "error": null,
+      "family": "bad_image",
+      "inject_started_at": "2026-12-04T12:41:14.820082+00:00",
+      "injected": true,
+      "observed_alerts": [
+        {
+          "alertname": "KubePodNotReady",
+          "fingerprint": "5b0f8c05d543a803",
+          "labels": {
+            "alertname": "KubePodNotReady",
+            "job": "kube-state-metrics",
+            "namespace": "boutique",
+            "pod": "productcatalogservice-dfff966b-nbvzr",
+            "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+            "severity": "warning"
+          }
+        }
+      ],
+      "recover_detail": {
+        "family": "bad_image",
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "4",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "seconds_to_alert": 151.439614,
+      "settle": {
+        "clean_for_seconds": 60.026466846466064,
+        "decided_at": 1796388074.784093,
+        "last_dirty": [
+          "alert KubePodCrashLooping firing pod=productcatalogservice-755785865-xsqf2"
+        ],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796387744.367506
+      },
+      "verdict": "detected"
+    },
+    {
+      "alert_observed_at": "2026-12-04T12:47:35.263018+00:00",
+      "error": null,
+      "family": "unschedulable_pod",
+      "inject_started_at": "2026-12-04T12:45:18.963361+00:00",
+      "injected": true,
+      "observed_alerts": [
+        {
+          "alertname": "KubePodNotReady",
+          "fingerprint": "dc3cbb122e3b5c00",
+          "labels": {
+            "alertname": "KubePodNotReady",
+            "job": "kube-state-metrics",
+            "namespace": "boutique",
+            "pod": "productcatalogservice-598d769bd9-2ms65",
+            "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+            "severity": "warning"
+          }
+        }
+      ],
+      "recover_detail": {
+        "family": "unschedulable_pod",
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "6",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "seconds_to_alert": 136.299657,
+      "settle": {
+        "clean_for_seconds": 60.02890706062317,
+        "decided_at": 1796388318.9298959,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796388258.9009879
+      },
+      "verdict": "detected"
+    }
+  ],
+  "finished_at": "2026-12-04T12:48:07.619487+00:00",
+  "started_at": "2026-12-04T12:11:38.251234+00:00",
+  "summary": {
+    "controls_quiet": true,
+    "detected": [
+      "bad_command",
+      "bad_image",
+      "unschedulable_pod"
+    ],
+    "faults_measured": true,
+    "not_detected": [],
+    "not_measured": [],
+    "portable": true
+  },
+  "target": {
+    "app_deployed_by_injector": false,
+    "app_namespace": "boutique",
+    "deployment": "productcatalogservice",
+    "replicas": 1,
+    "strategy": "RollingUpdate"
+  }
+}

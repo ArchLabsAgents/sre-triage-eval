@@ -34,7 +34,9 @@ def _merge(target, patch):
 def _json_patch(doc, ops):
     doc = copy.deepcopy(doc)
     for op in ops:
-        assert op["op"] == "replace", op
+        # "add" on an object member sets it whether or not it exists (RFC 6902), same as replace
+        # for the paths the injectors write.
+        assert op["op"] in ("replace", "add"), op
         parts = [int(p) if p.isdigit() else p for p in op["path"].strip("/").split("/")]
         node = doc
         for part in parts[:-1]:
