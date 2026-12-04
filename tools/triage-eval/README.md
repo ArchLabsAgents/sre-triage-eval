@@ -25,6 +25,7 @@ tools/triage-eval/
     mlx_model_client.py       model client for MLX on Apple silicon
     anthropic_model_client.py commercial API comparator arm
     mitigation_probes.py      root-cause probes: is the injected cause still present?
+    generic_faults.py         fault injection on an app that is already running (no AIOpsLab)
   scenarios/
     schedules/                committed fault schedules (evaluation and corpus)
     fault_schedule.py         schedule generator and validator
@@ -33,9 +34,11 @@ tools/triage-eval/
     seed_cluster.sh           one isolated kind cluster per seed, several per host
     harvest_round.py          collects a finished round and joins it for scoring
     run_matrix.py             single-episode runs across prompt configurations
+    run_portability.py        controls and one injection per generic fault on a second app
   kube-prometheus-stack/      frozen symptom alert rules (FROZEN_RULES.md explains each)
   k8s/                        agent Deployment, read-only RBAC, NetworkPolicy, admission policy
   kind/                       kind config patches and the vendored Calico manifest
+  portability/                timed install and first run on an app outside AIOpsLab (README.md)
   configs/                    model, decoding and environment configuration
   entrypoint.py, Dockerfile   the agent container: an Alertmanager webhook receiver
   setup_cluster.sh            cluster setup, monitoring stack, agent install

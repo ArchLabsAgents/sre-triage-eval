@@ -1,0 +1,4 @@
+{"step":"create_cluster","started_at":1796386010,"seconds":59,"exit_code":0}
+{"step":"monitoring","started_at":1796386069,"seconds":64,"exit_code":0}
+{"step":"deploy_app","started_at":1796386133,"seconds":2,"exit_code":0}
+{"step":"wait_app","started_at":1796386135,"seconds":151,"exit_code":0}
