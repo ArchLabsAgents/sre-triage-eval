@@ -1,0 +1,8 @@
+{"step":"preflight","started_at":1796506949,"seconds":1,"exit_code":0}
+{"step":"create_cluster","started_at":1796506952,"seconds":890,"exit_code":0}
+{"step":"cluster_facts","started_at":1796507842,"seconds":2,"exit_code":0}
+{"step":"monitoring","started_at":1796507844,"seconds":100,"exit_code":0}
+{"step":"deploy_app","started_at":1796507944,"seconds":21,"exit_code":0}
+{"step":"wait_app","started_at":1796507965,"seconds":37,"exit_code":0}
+{"step":"run_portability","started_at":1796508008,"seconds":2141,"exit_code":0}
+{"step":"delete_cluster","started_at":1796510149,"seconds":843,"exit_code":0}

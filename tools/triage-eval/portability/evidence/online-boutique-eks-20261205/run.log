@@ -1,0 +1,32 @@
+[portability] control_start name=quiet watch_seconds=600.0
+[portability] control_done name=quiet verdict=quiet error=None
+[portability] control_start name=benign_restart watch_seconds=300.0
+[portability] control_done name=benign_restart verdict=quiet error=None
+[r1a] prepare_start families=['bad_command', 'bad_image', 'unschedulable_pod']
+[r1a] prepare_done app_namespace=boutique
+[r1a] settle family=bad_command settled=True signals=[]
+[r1a] inject_start family=bad_command
+[r1a] alert_wait_done family=bad_command verdict=detected alerts=[{'fingerprint': '3a3723eda7c27c09', 'alertname': 'KubePodCrashLooping', 'labels': {'alertname': 'KubePodCrashLooping', 'container': 'server', 'endpoint': 'http', 'instance': '192.168.21.83:8080', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-58875bdcf7-9pdcp', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'reason': 'CrashLoopBackOff', 'service': 'sslm-kube-prometheus-kube-state-metrics', 'severity': 'warning', 'uid': '570c2b4e-d23c-4e76-aa16-229cd5760e60'}}, {'fingerprint': '46bead7007454759', 'alertname': 'KubePodNotReady', 'labels': {'alertname': 'KubePodNotReady', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-58875bdcf7-9pdcp', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'severity': 'warning'}}]
+[r1a] family_done family=bad_command FamilyDetectability(family='bad_command', injected=True, recovered=True, recover_detail={'family': 'bad_command', 'revision_recovery': {'undo_ran': True, 'to_revision': '2', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready'}, observed_alerts=[{'fingerprint': '3a3723eda7c27c09', 'alertname': 'KubePodCrashLooping', 'labels': {'alertname': 'KubePodCrashLooping', 'container': 'server', 'endpoint': 'http', 'instance': '192.168.21.83:8080', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-58875bdcf7-9pdcp', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'reason': 'CrashLoopBackOff', 'service': 'sslm-kube-prometheus-kube-state-metrics', 'severity': 'warning', 'uid': '570c2b4e-d23c-4e76-aa16-229cd5760e60'}}, {'fingerprint': '46bead7007454759', 'alertname': 'KubePodNotReady', 'labels': {'alertname': 'KubePodNotReady', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-58875bdcf7-9pdcp', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'severity': 'warning'}}], verdict='detected', error=None, settle={'settled': True, 'watch_started_at': 1796509136.870817, 'decided_at': 1796509197.771801, 'signals': [], 'last_dirty': [], 'clean_for_seconds': 60.900973081588745}, inject_started_at='2026-12-05T22:19:59.136740+00:00', alert_observed_at='2026-12-05T22:22:38.406888+00:00')
+[r1a] settle family=bad_image settled=True signals=[]
+[r1a] inject_start family=bad_image
+[r1a] alert_wait_done family=bad_image verdict=detected alerts=[{'fingerprint': '5cd74f752128df26', 'alertname': 'KubePodNotReady', 'labels': {'alertname': 'KubePodNotReady', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-9578dc4b8-ql75g', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'severity': 'warning'}}]
+[r1a] family_done family=bad_image FamilyDetectability(family='bad_image', injected=True, recovered=True, recover_detail={'family': 'bad_image', 'revision_recovery': {'undo_ran': True, 'to_revision': '4', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready'}, observed_alerts=[{'fingerprint': '5cd74f752128df26', 'alertname': 'KubePodNotReady', 'labels': {'alertname': 'KubePodNotReady', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-9578dc4b8-ql75g', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'severity': 'warning'}}], verdict='detected', error=None, settle={'settled': True, 'watch_started_at': 1796509394.2225091, 'decided_at': 1796509725.934867, 'signals': [], 'last_dirty': ['alert KubePodCrashLooping firing pod=productcatalogservice-58875bdcf7-9pdcp'], 'clean_for_seconds': 60.930541038513184}, inject_started_at='2026-12-05T22:28:47.313621+00:00', alert_observed_at='2026-12-05T22:31:11.181211+00:00')
+[r1a] settle family=unschedulable_pod settled=True signals=[]
+[r1a] inject_start family=unschedulable_pod
+[r1a] alert_wait_done family=unschedulable_pod verdict=detected alerts=[{'fingerprint': 'a20a825a9bf68f9e', 'alertname': 'KubePodNotReady', 'labels': {'alertname': 'KubePodNotReady', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-8cff9bcc7-wcmxt', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'severity': 'warning'}}]
+[r1a] family_done family=unschedulable_pod FamilyDetectability(family='unschedulable_pod', injected=True, recovered=True, recover_detail={'family': 'unschedulable_pod', 'revision_recovery': {'undo_ran': True, 'to_revision': '6', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready'}, observed_alerts=[{'fingerprint': 'a20a825a9bf68f9e', 'alertname': 'KubePodNotReady', 'labels': {'alertname': 'KubePodNotReady', 'job': 'kube-state-metrics', 'namespace': 'boutique', 'pod': 'productcatalogservice-8cff9bcc7-wcmxt', 'prometheus': 'monitoring/sslm-kube-prometheus-prometheus', 'severity': 'warning'}}], verdict='detected', error=None, settle={'settled': True, 'watch_started_at': 1796509907.56569, 'decided_at': 1796509968.4750779, 'signals': [], 'last_dirty': [], 'clean_for_seconds': 60.909127950668335}, inject_started_at='2026-12-05T22:32:49.825508+00:00', alert_observed_at='2026-12-05T22:35:13.445266+00:00')
+[r1a] cleanup_start
+[r1a] cleanup_done
+{
+  "controls_quiet": true,
+  "detected": [
+    "bad_command",
+    "bad_image",
+    "unschedulable_pod"
+  ],
+  "faults_measured": true,
+  "not_detected": [],
+  "not_measured": [],
+  "portable": true
+}
