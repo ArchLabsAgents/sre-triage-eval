@@ -24,7 +24,13 @@ STUBS = {
         case "$*" in
           *"sts get-caller-identity"*) echo 123456789012 ;;
           *"eks list-clusters"*) echo "${STUB_CLUSTERS:-}" ;;
+          *"eks describe-cluster-versions"*"STANDARD_SUPPORT\\`]"*) echo "${STUB_STANDARD:-1.33	1.34	1.32}" ;;
+          *"eks describe-cluster-versions"*) echo "${STUB_SUPPORTED-1.33	1.34	1.32	1.31}" ;;
+          *"eks describe-cluster"*"cluster.status"*) [[ "${STUB_NO_CLUSTER:-0}" == "1" ]] && exit 254; echo ACTIVE ;;
           *"eks describe-cluster"*) echo "${STUB_TAG:-None}" ;;
+          *"cloudformation list-stacks"*) echo "${STUB_STACKS:-}" ;;
+          *"cloudformation describe-stacks"*) echo "${STUB_STACK_STATUS:-ROLLBACK_COMPLETE}" ;;
+          *"cloudformation delete-stack"*) exit "${STUB_CFN_RC:-0}" ;;
         esac
         """,
     "eksctl": """\
@@ -216,3 +222,63 @@ def test_chart_version_matches_kind_setup():
     eks_version = re.search(r'^KPS_CHART_VERSION="([^"]+)"', eks, re.M).group(1)
     kind_version = re.search(r'KPS_CHART_VERSION="\$\{KPS_CHART_VERSION:-([^}]+)\}"', kind).group(1)
     assert eks_version == kind_version
+
+
+def test_version_defaults_to_newest_standard_support(sandbox):
+    result, _, out_dir = _run(sandbox)
+
+    assert result.returncode == 0, result.stderr
+    assert 'version: "1.34"' in (out_dir / "eksctl-cluster.yaml").read_text()
+
+
+def test_unsupported_version_is_refused_before_create(sandbox):
+    result, calls, _ = _run(sandbox, K8S_VERSION="1.30")
+
+    assert result.returncode != 0
+    assert "not a version EKS creates now" in result.stderr
+    assert not any(c.startswith("eksctl create") for c in calls)
+    assert _deletes(calls) == []
+
+
+def test_explicit_supported_version_is_kept(sandbox):
+    result, _, out_dir = _run(sandbox, K8S_VERSION="1.31")
+
+    assert result.returncode == 0, result.stderr
+    assert 'version: "1.31"' in (out_dir / "eksctl-cluster.yaml").read_text()
+
+
+def test_unreadable_versions_without_explicit_version_refuses(sandbox):
+    result, calls, _ = _run(sandbox, STUB_SUPPORTED="")
+
+    assert result.returncode != 0
+    assert "set K8S_VERSION" in result.stderr
+    assert not any(c.startswith("eksctl create") for c in calls)
+
+
+def test_create_without_control_plane_removes_leftover_stacks(sandbox):
+    result, calls, _ = _run(
+        sandbox,
+        STUB_CREATE_RC="1",
+        STUB_NO_CLUSTER="1",
+        STUB_STACKS="eksctl-sre-eval-portability-cluster",
+    )
+
+    assert result.returncode == 1
+    assert _deletes(calls) == []
+    assert any("cloudformation delete-stack" in c and "eksctl-sre-eval-portability-cluster" in c for c in calls)
+    assert any("stack-delete-complete" in c for c in calls)
+    assert "may still be billing" not in result.stderr
+
+
+def test_failed_stack_cleanup_is_loud(sandbox):
+    result, _, _ = _run(
+        sandbox,
+        STUB_CREATE_RC="1",
+        STUB_NO_CLUSTER="1",
+        STUB_STACKS="eksctl-sre-eval-portability-cluster",
+        STUB_CFN_RC="1",
+    )
+
+    assert result.returncode == 1
+    assert "may still be billing" in result.stderr
+    assert "eksctl-sre-eval-portability-*" in result.stderr

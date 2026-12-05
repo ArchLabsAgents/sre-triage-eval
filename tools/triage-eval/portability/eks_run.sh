@@ -19,7 +19,8 @@
 #   AWS_PROFILE       required, no default: the account the credit is on is chosen on purpose
 #   AWS_REGION        default: us-east-2
 #   CLUSTER_NAME      default: sre-eval-portability
-#   K8S_VERSION       default: empty, eksctl picks its default version
+#   K8S_VERSION       default: the newest version EKS lists in standard support, read from the API
+#                     at preflight (an old eksctl default can be a version EKS no longer creates)
 #   NODE_TYPE         default: m6i.large (not burstable: CPU credits would add throttling noise)
 #   NODE_COUNT        default: 2
 #   NODE_HOURLY_USD   default: 0.096, on-demand price of NODE_TYPE, only for the cost estimate
@@ -126,13 +127,21 @@ teardown() {
       local started del_rc=0
       started="$(date +%s)"
       log "delete_cluster: start"
-      eksctl delete cluster --name "$CLUSTER_NAME" --region "$AWS_REGION" --wait \
-        --disable-nodegroup-eviction >&2 || del_rc=$?
+      if cluster_exists; then
+        eksctl delete cluster --name "$CLUSTER_NAME" --region "$AWS_REGION" --wait \
+          --disable-nodegroup-eviction >&2 || del_rc=$?
+      else
+        # A create that fails before the control plane exists (bad version, quota) leaves the
+        # eksctl CloudFormation stacks behind, and eksctl delete cluster refuses with 404.
+        log "no cluster '$CLUSTER_NAME' found, removing leftover eksctl stacks"
+        delete_leftover_stacks || del_rc=$?
+      fi
       record delete_cluster "$started" "$(( $(date +%s) - started ))" "$del_rc"
       log "delete_cluster: exit=$del_rc seconds=$(( $(date +%s) - started ))"
       if [[ "$del_rc" != "0" ]]; then
         log "ERROR: cluster delete failed, '$CLUSTER_NAME' may still be billing. Run by hand:"
         log "  AWS_PROFILE=$AWS_PROFILE eksctl delete cluster --name $CLUSTER_NAME --region $AWS_REGION --wait"
+        log "  and check for CloudFormation stacks named eksctl-$CLUSTER_NAME-* in $AWS_REGION"
         [[ "$rc" == "0" ]] && rc=1
       fi
     fi
@@ -164,6 +173,67 @@ summary = {
 json.dump(summary, open(out, "w"), indent=2)
 print(json.dumps(summary, indent=2))
 PY
+}
+
+cluster_exists() {
+  aws eks describe-cluster --region "$AWS_REGION" --name "$CLUSTER_NAME" \
+    --query cluster.status --output text >/dev/null 2>&1
+}
+
+leftover_stacks() {
+  aws cloudformation list-stacks --region "$AWS_REGION" \
+    --stack-status-filter CREATE_IN_PROGRESS CREATE_FAILED CREATE_COMPLETE ROLLBACK_IN_PROGRESS \
+      ROLLBACK_FAILED ROLLBACK_COMPLETE DELETE_IN_PROGRESS DELETE_FAILED UPDATE_COMPLETE \
+      UPDATE_ROLLBACK_COMPLETE \
+    --query "StackSummaries[?starts_with(StackName, 'eksctl-$CLUSTER_NAME-')].StackName" --output text
+}
+
+# Waits for each stack to leave its *_IN_PROGRESS state, then deletes it and waits for the delete.
+delete_leftover_stacks() {
+  local stack status tries
+  for stack in $(leftover_stacks); do
+    [[ "$stack" == "None" ]] && continue
+    for (( tries = 0; tries < 120; tries++ )); do
+      status="$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$stack" \
+        --query 'Stacks[0].StackStatus' --output text 2>/dev/null)" || status="GONE"
+      [[ "$status" == *_IN_PROGRESS && "$status" != "DELETE_IN_PROGRESS" ]] || break
+      sleep "${STACK_POLL_SECONDS:-15}"
+    done
+    [[ "$status" == "GONE" ]] && continue
+    log "deleting stack $stack ($status)"
+    aws cloudformation delete-stack --region "$AWS_REGION" --stack-name "$stack" || return 1
+    aws cloudformation wait stack-delete-complete --region "$AWS_REGION" --stack-name "$stack" || return 1
+  done
+}
+
+# Picks the newest version EKS lists in standard support, or checks that an explicit
+# K8S_VERSION is still one EKS creates, so a stale eksctl default fails here and not
+# a minute into a CloudFormation rollback.
+resolve_k8s_version() {
+  local supported
+  supported="$(aws eks describe-cluster-versions --region "$AWS_REGION" \
+    --query 'clusterVersions[?status==`STANDARD_SUPPORT` || status==`EXTENDED_SUPPORT`].clusterVersion' \
+    --output text 2>/dev/null)" || supported=""
+  if [[ -z "$supported" || "$supported" == "None" ]]; then
+    if [[ -n "$K8S_VERSION" ]]; then
+      log "could not read supported versions from EKS, using K8S_VERSION=$K8S_VERSION as given"
+      return 0
+    fi
+    echo "error: could not read the supported Kubernetes versions from EKS; set K8S_VERSION" >&2
+    return 1
+  fi
+  if [[ -z "$K8S_VERSION" ]]; then
+    K8S_VERSION="$(aws eks describe-cluster-versions --region "$AWS_REGION" \
+      --query 'clusterVersions[?status==`STANDARD_SUPPORT`].clusterVersion' --output text \
+      | tr '\t ' '\n\n' | grep -E '^[0-9]+\.[0-9]+$' | sort -t. -k1,1n -k2,2n | tail -1)"
+    [[ -n "$K8S_VERSION" ]] || { echo "error: EKS lists no version in standard support" >&2; return 1; }
+    log "kubernetes version: $K8S_VERSION (newest in standard support)"
+    return 0
+  fi
+  if ! tr '\t ' '\n\n' <<<"$supported" | grep -qx "$K8S_VERSION"; then
+    echo "error: K8S_VERSION=$K8S_VERSION is not a version EKS creates now (supported: $supported)" >&2
+    return 1
+  fi
 }
 
 refuse_if_cluster_exists() {
@@ -268,6 +338,7 @@ WATCHDOG=$!
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 log "account: $ACCOUNT, region: $AWS_REGION, out: $OUT_DIR"
 step preflight refuse_if_cluster_exists
+resolve_k8s_version
 write_cluster_config
 # Set before the create: a create that fails halfway still leaves stacks that cost money.
 CREATED=1
