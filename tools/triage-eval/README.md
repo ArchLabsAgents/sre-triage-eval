@@ -36,6 +36,7 @@ tools/triage-eval/
     run_matrix.py             single-episode runs across prompt configurations
     run_portability.py        controls and one injection per generic fault on a second app
     run_rule_comparison.py    current against candidate alert rule on the same injections, with a verdict
+    delivery_receiver.py      test receiver that records which notifications actually arrived
   kube-prometheus-stack/      frozen symptom alert rules (FROZEN_RULES.md explains each)
   k8s/                        agent Deployment, read-only RBAC, NetworkPolicy, admission policy
   kind/                       kind config patches and the vendored Calico manifest
