@@ -133,6 +133,26 @@ def test_losing_a_non_critical_fault_the_current_rule_catches_is_revise():
     assert payload["decision"]["verdict"] == "revise"
 
 
+def test_a_critical_fault_the_current_rule_misses_is_reported_without_changing_the_verdict():
+    payload, _ = run({"bad_image": {"candidate": 20}, "bad_command": BOTH})
+
+    assert payload["decision"]["verdict"] == "ship"
+    assert payload["decision"]["current_rule_gaps"] == ["current rule missed critical fault bad_image"]
+
+
+def test_current_rule_gaps_cover_critical_faults_only_and_survive_a_block():
+    payload, _ = run({"bad_image": {}, "bad_command": {"candidate": 20}})
+
+    assert payload["decision"]["verdict"] == "block"
+    assert payload["decision"]["current_rule_gaps"] == ["current rule missed critical fault bad_image"]
+
+
+def test_a_current_rule_that_covers_the_critical_faults_reports_no_gap():
+    payload, _ = run({"bad_image": BOTH, "bad_command": BOTH}, receiver={"drops": ("candidate",)})
+
+    assert payload["decision"]["current_rule_gaps"] == []
+
+
 def test_noise_on_the_benign_restart_counts_against_the_rule_that_made_it():
     delays = {"bad_image": BOTH, "bad_command": BOTH}
 

@@ -22,6 +22,10 @@ Verdict, in this order:
     revise        the candidate alerted on a control, or lost a family the current rule catches
     ship          none of the above
 
+The verdict is about the candidate only. Where the current rule itself misses a critical family,
+is late on it or is not delivered, that is listed under `current_rule_gaps`: it never changes the
+verdict, it says what is uncovered today whatever is decided about the candidate.
+
 One injection per family: this is evidence about these faults on this deployment, not a rate.
 Seconds are counted from the start of the injection to the poll that first saw the alert.
 
@@ -254,8 +258,16 @@ def _watch_fault(
                     result.rules[role].seconds_to_delivery = sent.total_seconds()
 
 
+def _shortfall(reading: RuleReading) -> str:
+    if not reading.fired:
+        return "missed"
+    if not reading.on_time:
+        return "was late on"
+    return "fired but was not delivered on"
+
+
 def decide(controls: list[dict], faults: list[FaultComparison]) -> dict:
-    blocking, revising, unmeasured = [], [], []
+    blocking, revising, unmeasured, current_rule_gaps = [], [], [], []
     for control in controls:
         if control["verdict"] == "not_measured":
             unmeasured.append(f"control {control['name']}")
@@ -266,14 +278,11 @@ def decide(controls: list[dict], faults: list[FaultComparison]) -> dict:
             unmeasured.append(f"fault {fault.family}")
             continue
         current, candidate = fault.rules["current"], fault.rules["candidate"]
+        if fault.critical and not current.caught:
+            current_rule_gaps.append(f"current rule {_shortfall(current)} critical fault {fault.family}")
         if candidate.caught:
             continue
-        if not candidate.fired:
-            what = "missed"
-        elif not candidate.on_time:
-            what = "was late on"
-        else:
-            what = "fired but was not delivered on"
+        what = _shortfall(candidate)
         if fault.critical:
             blocking.append(f"candidate {what} critical fault {fault.family}")
         elif current.caught:
@@ -286,7 +295,12 @@ def decide(controls: list[dict], faults: list[FaultComparison]) -> dict:
         verdict, reasons = "revise", revising
     else:
         verdict, reasons = "ship", []
-    return {"verdict": verdict, "reasons": reasons, "not_measured": unmeasured}
+    return {
+        "verdict": verdict,
+        "reasons": reasons,
+        "not_measured": unmeasured,
+        "current_rule_gaps": current_rule_gaps,
+    }
 
 
 def run_rule_comparison(
