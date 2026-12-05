@@ -166,13 +166,52 @@ runner. It answered before the injection, failed for the whole watch (an HTTP 50
 was ready, except while the pod was being replaced) and answered again after recovery. So the
 loaded rules miss a broken home page. This is one injection on one app, not a detection rate.
 
+## EKS run: Online Boutique, 2026-12-05
+
+Same app, same pinned kube-prometheus-stack values and frozen rules, same three families on
+`productcatalogservice`. Only the cluster changed: EKS 1.37 in `us-east-2`, two `m6i.large`
+nodes, created and deleted by `eks_run.sh`. Raw files are in
+[`evidence/online-boutique-eks-20261205/`](evidence/online-boutique-eks-20261205/).
+
+**Wall clock: 67 min, no manual step.** Estimated cost US$0.33 (list prices times wall clock).
+
+| step | seconds |
+|---|---|
+| create the cluster (eksctl) | 890 |
+| kube-prometheus-stack and the symptom rules | 100 |
+| apply the app manifest and wait until Available | 58 |
+| run | 2141 |
+| delete the cluster | 843 |
+
+| step | result |
+|---|---|
+| quiet control, 600 s | quiet |
+| benign restart, 300 s | quiet |
+| `bad_command` | KubePodCrashLooping and KubePodNotReady, 159 s |
+| `bad_image` | KubePodNotReady, 144 s |
+| `unschedulable_pod` | KubePodNotReady, 144 s |
+| every fault recovered by `rollout undo` | yes |
+
+Same verdicts as kind, alert times within 10 s of the kind runs. Two differences:
+
+- `bad_command` also raised `KubePodCrashLooping` here. On kind only `KubePodNotReady` was
+  observed. The settle gate before `bad_image` then waited about five
+  minutes for that alert to clear, so it held as designed.
+- `InfoInhibitor` fired during the settle before the quiet control and was gone before the
+  watch started. `ignored_alerts` is empty, so the meta-alert filter still has no live drop.
+
+The first attempt failed before the control plane existed: eksctl 0.187 asked for Kubernetes
+1.30, which EKS no longer creates. It cost nothing and is not in the evidence. The preflight
+now picks the version from the EKS API (see "On EKS" above).
+
 ## What this does not show
 
 - **Two symptoms.** Pods not ready (three families) and ready pods with a broken dependency
   address. A dependency that answers slowly is still not in the generic set.
 - **One injection per family, one deployment, one replica.** This is a can-it-run check, not an
   admission run and not a detection rate.
-- **kind, not a managed cluster.** Nothing here ran on EKS, GKE or AKS.
+- **One managed cluster, one run.** EKS ran once with the pinned-app families. GKE and AKS
+  did not run, and the silent fault did not run on EKS.
 - **No notification delivery.** Detection is read from Alertmanager's API. Whether the
   notification reaches a receiver is not measured in this run.
 - **No rule comparison.** The run measures the rules that are loaded. Comparing a current rule
