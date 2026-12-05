@@ -31,6 +31,9 @@ waited for at the receiver before the fault is recovered, and a notification tha
 counts like a miss. --delivery-timeout-seconds must be longer than the route's group_wait, and
 longer than its group_interval when both alerts land in the same group. The lateness limit stays
 on the alert, not on the receipt: the grouping delay belongs to the route, not to the rule.
+seconds_to_alert is the time of the poll that first saw the alert, so it is an upper bound with
+up to --poll-seconds of slack. seconds_to_delivery is the receiver's own receipt time. The
+difference between the two is not notification latency, and can be negative.
 
     python scenarios/run_rule_comparison.py --namespace boutique --deployment productcatalogservice \
         --current PodNotReady --candidate PodNotReadyFast --families bad_image bad_command \

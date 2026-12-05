@@ -1,0 +1,145 @@
+{
+  "alert_timeout_seconds": 300.0,
+  "cleanup": {
+    "cleanup": "nothing to undo",
+    "namespace_deleted": false
+  },
+  "complete": true,
+  "controls": [
+    {
+      "alerted": {
+        "candidate": false,
+        "current": false
+      },
+      "detail": {},
+      "error": null,
+      "name": "quiet",
+      "settle": {
+        "clean_for_seconds": 60.17526602745056,
+        "decided_at": 1796493617.815669,
+        "last_dirty": [
+          "alert CmpDeploymentUnavailable firing pod=sslm-kube-prometheus-kube-state-metrics-85c9c75c84-z5grc",
+          "alert KubeDeploymentReplicasMismatch pending pod=sslm-kube-prometheus-kube-state-metrics-85c9c75c84-z5grc",
+          "alert KubePodNotReady pending pod=frontend-5c6bd9875-94mf2",
+          "pod_not_ready frontend-5c6bd9875-94mf2"
+        ],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796493542.552007
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 180.21310210227966
+    },
+    {
+      "alerted": {
+        "candidate": false,
+        "current": false
+      },
+      "detail": {
+        "restarted": true,
+        "rollout": "ready"
+      },
+      "error": null,
+      "name": "benign_restart",
+      "settle": {
+        "clean_for_seconds": 60.177048206329346,
+        "decided_at": 1796493858.2531211,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796493798.076073
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 300.161584854126
+    }
+  ],
+  "critical": [
+    "bad_dependency_address"
+  ],
+  "decision": {
+    "not_measured": [],
+    "reasons": [
+      "candidate missed critical fault bad_dependency_address"
+    ],
+    "verdict": "block"
+  },
+  "delivery_measured": true,
+  "delivery_timeout_seconds": 180.0,
+  "faults": [
+    {
+      "critical": true,
+      "error": null,
+      "family": "bad_dependency_address",
+      "inject_started_at": "2026-12-05T18:10:30.243068+00:00",
+      "measured": true,
+      "recover_detail": {
+        "family": "bad_dependency_address",
+        "ready_before_recovery": true,
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "10",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "rules": {
+        "candidate": {
+          "delivered": null,
+          "fired": false,
+          "on_time": false,
+          "seconds_to_alert": null,
+          "seconds_to_delivery": null
+        },
+        "current": {
+          "delivered": true,
+          "fired": true,
+          "on_time": true,
+          "seconds_to_alert": 72.84320306777954,
+          "seconds_to_delivery": 80.953053
+        }
+      },
+      "settle": {
+        "clean_for_seconds": 60.158628940582275,
+        "decided_at": 1796494230.197653,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796494170.0390232
+      }
+    }
+  ],
+  "finished_at": "2026-12-05T18:15:41.678067+00:00",
+  "injections_per_family": 1,
+  "max_seconds": 240.0,
+  "poll_seconds": 15.0,
+  "rules": {
+    "candidate": {
+      "duration": 120,
+      "labels": {
+        "severity": "warning"
+      },
+      "name": "CmpDeploymentUnavailable",
+      "query": "kube_deployment_status_replicas_unavailable{namespace=\"boutique\"} > 0"
+    },
+    "current": {
+      "duration": 60,
+      "labels": {
+        "namespace": "boutique",
+        "severity": "warning"
+      },
+      "name": "CmpFrontendHomeProbeFailed",
+      "query": "probe_success{job=\"cmp-frontend-home\"} == 0"
+    }
+  },
+  "started_at": "2026-12-05T17:59:02.434715+00:00",
+  "target": {
+    "app_deployed_by_injector": false,
+    "app_namespace": "boutique",
+    "deployment": "frontend",
+    "replicas": 1,
+    "strategy": "RollingUpdate"
+  }
+}

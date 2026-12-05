@@ -1,0 +1,49 @@
+# temporary lab addition: the cluster has no request-level telemetry for the app
+# (only kubelet/cadvisor and kube-state-metrics), so the home page is probed from outside the pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cmp-blackbox-exporter
+  namespace: monitoring
+data:
+  blackbox.yml: |
+    modules:
+      http_2xx:
+        prober: http
+        timeout: 10s
+        http:
+          preferred_ip_protocol: ip4
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cmp-blackbox-exporter
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: cmp-blackbox-exporter}
+  template:
+    metadata:
+      labels: {app: cmp-blackbox-exporter}
+    spec:
+      containers:
+        - name: blackbox-exporter
+          image: quay.io/prometheus/blackbox-exporter:v0.25.0
+          args: ["--config.file=/config/blackbox.yml"]
+          ports: [{containerPort: 9115, name: http}]
+          readinessProbe:
+            httpGet: {path: /-/healthy, port: http}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - name: config
+          configMap: {name: cmp-blackbox-exporter}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cmp-blackbox-exporter
+  namespace: monitoring
+spec:
+  selector: {app: cmp-blackbox-exporter}
+  ports: [{name: http, port: 9115, targetPort: http}]

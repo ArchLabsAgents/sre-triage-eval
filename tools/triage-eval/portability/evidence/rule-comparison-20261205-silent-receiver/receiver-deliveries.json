@@ -1,0 +1,127 @@
+{
+    "last_seq": 7,
+    "deliveries": [
+        {
+            "seq": 1,
+            "fingerprint": "80f0ab24f14a886b",
+            "status": "firing",
+            "alertname": "CmpFrontendHomeProbeFailed",
+            "labels": {
+                "alertname": "CmpFrontendHomeProbeFailed",
+                "instance": "http://frontend.boutique.svc.cluster.local/",
+                "job": "cmp-frontend-home",
+                "namespace": "boutique",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T17:48:21.187824+00:00"
+        },
+        {
+            "seq": 2,
+            "fingerprint": "80f0ab24f14a886b",
+            "status": "resolved",
+            "alertname": "CmpFrontendHomeProbeFailed",
+            "labels": {
+                "alertname": "CmpFrontendHomeProbeFailed",
+                "instance": "http://frontend.boutique.svc.cluster.local/",
+                "job": "cmp-frontend-home",
+                "namespace": "boutique",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T17:53:21.208129+00:00"
+        },
+        {
+            "seq": 3,
+            "fingerprint": "80f0ab24f14a886b",
+            "status": "firing",
+            "alertname": "CmpFrontendHomeProbeFailed",
+            "labels": {
+                "alertname": "CmpFrontendHomeProbeFailed",
+                "instance": "http://frontend.boutique.svc.cluster.local/",
+                "job": "cmp-frontend-home",
+                "namespace": "boutique",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T17:57:06.185455+00:00"
+        },
+        {
+            "seq": 4,
+            "fingerprint": "5efcb01c8867a6e8",
+            "status": "firing",
+            "alertname": "CmpDeploymentUnavailable",
+            "labels": {
+                "alertname": "CmpDeploymentUnavailable",
+                "container": "kube-state-metrics",
+                "deployment": "frontend",
+                "endpoint": "http",
+                "instance": "10.244.0.7:8080",
+                "job": "kube-state-metrics",
+                "namespace": "boutique",
+                "pod": "sslm-kube-prometheus-kube-state-metrics-85c9c75c84-z5grc",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "service": "sslm-kube-prometheus-kube-state-metrics",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T17:58:21.187387+00:00"
+        },
+        {
+            "seq": 5,
+            "fingerprint": "80f0ab24f14a886b",
+            "status": "resolved",
+            "alertname": "CmpFrontendHomeProbeFailed",
+            "labels": {
+                "alertname": "CmpFrontendHomeProbeFailed",
+                "instance": "http://frontend.boutique.svc.cluster.local/",
+                "job": "cmp-frontend-home",
+                "namespace": "boutique",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T17:59:06.184247+00:00"
+        },
+        {
+            "seq": 6,
+            "fingerprint": "5efcb01c8867a6e8",
+            "status": "resolved",
+            "alertname": "CmpDeploymentUnavailable",
+            "labels": {
+                "alertname": "CmpDeploymentUnavailable",
+                "container": "kube-state-metrics",
+                "deployment": "frontend",
+                "endpoint": "http",
+                "instance": "10.244.0.7:8080",
+                "job": "kube-state-metrics",
+                "namespace": "boutique",
+                "pod": "sslm-kube-prometheus-kube-state-metrics-85c9c75c84-z5grc",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "service": "sslm-kube-prometheus-kube-state-metrics",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T17:59:21.190671+00:00"
+        },
+        {
+            "seq": 7,
+            "fingerprint": "80f0ab24f14a886b",
+            "status": "firing",
+            "alertname": "CmpFrontendHomeProbeFailed",
+            "labels": {
+                "alertname": "CmpFrontendHomeProbeFailed",
+                "instance": "http://frontend.boutique.svc.cluster.local/",
+                "job": "cmp-frontend-home",
+                "namespace": "boutique",
+                "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+                "severity": "warning"
+            },
+            "receiver": "boutique/cmp-delivery-test/cmp-test-receiver",
+            "received_at": "2026-12-05T18:11:51.196121+00:00"
+        }
+    ]
+}

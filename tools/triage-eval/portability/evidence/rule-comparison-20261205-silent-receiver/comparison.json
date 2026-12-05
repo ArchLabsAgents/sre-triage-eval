@@ -1,0 +1,181 @@
+{
+  "alert_timeout_seconds": 360.0,
+  "cleanup": {
+    "cleanup": "nothing to undo",
+    "namespace_deleted": false
+  },
+  "complete": true,
+  "controls": [
+    {
+      "alerted": {
+        "candidate": false,
+        "current": false
+      },
+      "detail": {},
+      "error": null,
+      "name": "quiet",
+      "settle": {
+        "clean_for_seconds": 60.169183015823364,
+        "decided_at": 1796492202.594399,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796492142.425216
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 180.15792393684387
+    },
+    {
+      "alerted": {
+        "candidate": false,
+        "current": false
+      },
+      "detail": {
+        "restarted": true,
+        "rollout": "ready"
+      },
+      "error": null,
+      "name": "benign_restart",
+      "settle": {
+        "clean_for_seconds": 60.034937143325806,
+        "decided_at": 1796492442.8255901,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796492382.7906518
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 300.1725649833679
+    }
+  ],
+  "critical": [
+    "bad_dependency_address"
+  ],
+  "decision": {
+    "not_measured": [],
+    "reasons": [],
+    "verdict": "ship"
+  },
+  "delivery_measured": true,
+  "delivery_timeout_seconds": 180.0,
+  "faults": [
+    {
+      "critical": true,
+      "error": null,
+      "family": "bad_dependency_address",
+      "inject_started_at": "2026-12-05T17:46:54.920954+00:00",
+      "measured": true,
+      "recover_detail": {
+        "family": "bad_dependency_address",
+        "ready_before_recovery": true,
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "5",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "rules": {
+        "candidate": {
+          "delivered": true,
+          "fired": true,
+          "on_time": true,
+          "seconds_to_alert": 87.08826804161072,
+          "seconds_to_delivery": 86.26687
+        },
+        "current": {
+          "delivered": null,
+          "fired": false,
+          "on_time": false,
+          "seconds_to_alert": null,
+          "seconds_to_delivery": null
+        }
+      },
+      "settle": {
+        "clean_for_seconds": 60.17818808555603,
+        "decided_at": 1796492814.841216,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796492754.663028
+      }
+    },
+    {
+      "critical": false,
+      "error": null,
+      "family": "bad_image",
+      "inject_started_at": "2026-12-05T17:55:53.034625+00:00",
+      "measured": true,
+      "recover_detail": {
+        "family": "bad_image",
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "7",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "rules": {
+        "candidate": {
+          "delivered": true,
+          "fired": true,
+          "on_time": true,
+          "seconds_to_alert": 76.29829406738281,
+          "seconds_to_delivery": 73.15083
+        },
+        "current": {
+          "delivered": true,
+          "fired": true,
+          "on_time": true,
+          "seconds_to_alert": 152.12296390533447,
+          "seconds_to_delivery": 148.152762
+        }
+      },
+      "settle": {
+        "clean_for_seconds": 60.15955400466919,
+        "decided_at": 1796493352.965376,
+        "last_dirty": [
+          "alert InfoInhibitor firing pod=None"
+        ],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796493186.788322
+      }
+    }
+  ],
+  "finished_at": "2026-12-05T17:58:36.239129+00:00",
+  "injections_per_family": 1,
+  "max_seconds": 300.0,
+  "poll_seconds": 15.0,
+  "rules": {
+    "candidate": {
+      "duration": 60,
+      "labels": {
+        "namespace": "boutique",
+        "severity": "warning"
+      },
+      "name": "CmpFrontendHomeProbeFailed",
+      "query": "probe_success{job=\"cmp-frontend-home\"} == 0"
+    },
+    "current": {
+      "duration": 120,
+      "labels": {
+        "severity": "warning"
+      },
+      "name": "CmpDeploymentUnavailable",
+      "query": "kube_deployment_status_replicas_unavailable{namespace=\"boutique\"} > 0"
+    }
+  },
+  "started_at": "2026-12-05T17:35:42.332523+00:00",
+  "target": {
+    "app_deployed_by_injector": false,
+    "app_namespace": "boutique",
+    "deployment": "frontend",
+    "replicas": 1,
+    "strategy": "RollingUpdate"
+  }
+}

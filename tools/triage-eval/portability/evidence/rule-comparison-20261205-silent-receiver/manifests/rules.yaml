@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cmp-rule-comparison
+  namespace: monitoring
+  labels: {release: sslm-kube-prometheus}
+spec:
+  groups:
+    - name: cmp-rule-comparison
+      interval: 15s
+      rules:
+        # current: plain availability symptom
+        - alert: CmpDeploymentUnavailable
+          expr: kube_deployment_status_replicas_unavailable{namespace="boutique"} > 0
+          for: 2m
+          labels: {severity: warning}
+        # candidate: the home page does not answer 2xx. The probe series lives in the monitoring
+        # namespace, so the app namespace is a static rule label (the runner scopes reads to it).
+        - alert: CmpFrontendHomeProbeFailed
+          expr: probe_success{job="cmp-frontend-home"} == 0
+          for: 1m
+          labels: {severity: warning, namespace: boutique}
