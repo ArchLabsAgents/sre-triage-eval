@@ -35,7 +35,7 @@ TOOLS_DIR = Path(__file__).resolve().parents[1]
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from adapters.generic_faults import GENERIC_FAMILIES, GenericFaultInjector  # noqa: E402
+from adapters.generic_faults import DEFAULT_FAMILIES, GENERIC_FAMILIES, GenericFaultInjector  # noqa: E402
 from scenarios.run_continuous_admission import (  # noqa: E402
     AlertGateway,
     Clock,
@@ -258,7 +258,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--alertmanager-url", required=True)
     parser.add_argument("--prometheus-url", required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--families", nargs="+", choices=sorted(GENERIC_FAMILIES), default=sorted(GENERIC_FAMILIES))
+    parser.add_argument("--families", nargs="+", choices=sorted(GENERIC_FAMILIES), default=list(DEFAULT_FAMILIES))
     parser.add_argument("--quiet-minutes", type=float, default=DEFAULT_QUIET_MINUTES)
     parser.add_argument("--benign-watch-minutes", type=float, default=DEFAULT_BENIGN_WATCH_MINUTES)
     parser.add_argument("--alert-timeout-seconds", type=float, default=DEFAULT_ALERT_TIMEOUT_SECONDS)

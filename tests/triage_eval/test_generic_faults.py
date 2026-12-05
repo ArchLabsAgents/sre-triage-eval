@@ -6,10 +6,13 @@ import pytest
 
 from adapters.generic_faults import (
     BAD_BINARY,
+    BAD_HOST,
     BAD_IMAGE,
+    DEFAULT_FAMILIES,
     GENERIC_FAMILIES,
     GenericFaultInjector,
     bad_command_set,
+    bad_dependency_address_set,
     bad_image_set,
 )
 from adapters.revision_faults import RevisionFaultError, assign_pinned
@@ -42,18 +45,36 @@ class FakeAppKube(FakeDeploymentKube):
 
 def _kube(**kwargs):
     # No `command`: the container runs the image's entrypoint, the common case outside AIOpsLab.
-    return FakeAppKube(SERVICE, NAMESPACE, [{"name": "server", "image": "example/catalog:v1"}], **kwargs)
+    container = {
+        "name": "server",
+        "image": "example/catalog:v1",
+        "env": [
+            {"name": "PORT", "value": "3550"},
+            {"name": "LISTEN_ADDR", "value": "0.0.0.0:3550"},
+            {"name": "STORE_ADDR", "value": "store:6379"},
+            {"name": "POD_IP", "valueFrom": {"fieldRef": {"fieldPath": "status.podIP"}}},
+        ],
+    }
+    kube = FakeAppKube(SERVICE, NAMESPACE, [container], **kwargs)
+    kube.deployment["status"] = {"readyReplicas": 1}
+    return kube
 
 
 def _injector(kube):
     return GenericFaultInjector(NAMESPACE, SERVICE, kubectl=kube)
 
 
-PREDICATE = {"unschedulable_pod": assign_pinned, "bad_command": bad_command_set, "bad_image": bad_image_set}
+PREDICATE = {
+    "unschedulable_pod": assign_pinned,
+    "bad_command": bad_command_set,
+    "bad_image": bad_image_set,
+    "bad_dependency_address": bad_dependency_address_set,
+}
 
 
-def test_families_cover_three_distinct_mechanisms():
+def test_every_family_is_covered_and_the_silent_one_only_runs_when_asked_for():
     assert set(GENERIC_FAMILIES) == set(PREDICATE)
+    assert set(DEFAULT_FAMILIES) == set(PREDICATE) - {"bad_dependency_address"}
 
 
 def test_prepare_only_reads_and_reports_the_namespace_it_was_given():
@@ -81,6 +102,7 @@ def test_inject_lands_as_a_new_revision_and_recover_undoes_to_the_good_one(famil
     assert detail["revision_recovery"] == {"undo_ran": True, "to_revision": str(good), "strategy_restored": "RollingUpdate"}
     assert detail["rollout"] == "ready"
     assert kube.deployment["spec"]["template"] == kube.history[good]
+    assert detail.get("ready_before_recovery") == (True if family == "bad_dependency_address" else None)
 
 
 def test_bad_command_and_bad_image_write_the_expected_values():
@@ -153,3 +175,39 @@ def test_benign_restart_restarts_once_and_is_refused_while_a_fault_is_active():
     injector.inject("bad_command")
     with pytest.raises(RevisionFaultError, match="while a fault is active"):
         injector.benign_restart()
+
+
+def test_bad_dependency_address_breaks_only_the_dependency_and_keeps_the_port():
+    kube = _kube()
+    _injector(kube).inject("bad_dependency_address")
+
+    env = {e["name"]: e.get("value") for e in kube.deployment["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert env == {"PORT": "3550", "LISTEN_ADDR": "0.0.0.0:3550", "STORE_ADDR": f"{BAD_HOST}:6379", "POD_IP": None}
+
+
+def test_bad_dependency_address_needs_a_dependency_to_break():
+    kube = FakeAppKube(SERVICE, NAMESPACE, [{"name": "server", "image": "example/catalog:v1"}])
+    injector = _injector(kube)
+
+    with pytest.raises(RevisionFaultError, match="nothing to break"):
+        injector.inject("bad_dependency_address")
+
+
+def test_a_silent_fault_that_takes_the_pod_down_raises_and_can_still_be_recovered():
+    kube = _kube(rollout_ready=False)
+    injector = _injector(kube)
+
+    with pytest.raises(RevisionFaultError, match="not ready"):
+        injector.inject("bad_dependency_address")
+
+    kube.rollout_ready = True
+    injector.recover()
+    assert not bad_dependency_address_set(kube.deployment)
+
+
+def test_prepare_refuses_a_leftover_bad_dependency_address():
+    kube = _kube()
+    _injector(kube).inject("bad_dependency_address")
+
+    with pytest.raises(RevisionFaultError, match="previous run did not recover"):
+        _injector(kube).prepare()
