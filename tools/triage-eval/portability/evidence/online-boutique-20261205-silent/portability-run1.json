@@ -1,0 +1,107 @@
+{
+  "complete": true,
+  "controls": [
+    {
+      "detail": {},
+      "error": null,
+      "name": "quiet",
+      "settle": {
+        "clean_for_seconds": 60.19355273246765,
+        "decided_at": 1796486836.3780968,
+        "last_dirty": [
+          "alert InfoInhibitor firing pod=None"
+        ],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796486564.546314
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 600.1851568222046
+    },
+    {
+      "detail": {
+        "restarted": true,
+        "rollout": "ready"
+      },
+      "error": null,
+      "name": "benign_restart",
+      "settle": {
+        "clean_for_seconds": 60.02743721008301,
+        "decided_at": 1796487496.6236632,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796487436.596225
+      },
+      "unexpected_alerts": [],
+      "verdict": "quiet",
+      "watched_seconds": 300.16111278533936
+    }
+  ],
+  "families": [
+    {
+      "alert_observed_at": null,
+      "error": null,
+      "family": "bad_dependency_address",
+      "inject_started_at": "2026-12-05T16:24:28.171405+00:00",
+      "injected": true,
+      "observed_alerts": [],
+      "recover_detail": {
+        "family": "bad_dependency_address",
+        "ready_before_recovery": true,
+        "revision_recovery": {
+          "strategy_restored": "RollingUpdate",
+          "to_revision": "2",
+          "undo_ran": true
+        },
+        "rollout": "ready"
+      },
+      "recovered": true,
+      "seconds_to_alert": null,
+      "settle": {
+        "clean_for_seconds": 60.15872621536255,
+        "decided_at": 1796487868.139599,
+        "last_dirty": [],
+        "settled": true,
+        "signals": [],
+        "watch_started_at": 1796487807.980872
+      },
+      "verdict": "not_detected"
+    }
+  ],
+  "finished_at": "2026-12-05T16:35:21.204041+00:00",
+  "ignored_alertnames": [
+    "InfoInhibitor"
+  ],
+  "ignored_alerts": [
+    {
+      "alertname": "InfoInhibitor",
+      "fingerprint": "980332be6c98688c",
+      "labels": {
+        "alertname": "InfoInhibitor",
+        "namespace": "boutique",
+        "prometheus": "monitoring/sslm-kube-prometheus-prometheus",
+        "severity": "none"
+      }
+    }
+  ],
+  "started_at": "2026-12-05T16:02:44.467407+00:00",
+  "summary": {
+    "controls_quiet": true,
+    "detected": [],
+    "faults_measured": true,
+    "not_detected": [
+      "bad_dependency_address"
+    ],
+    "not_measured": [],
+    "portable": true
+  },
+  "target": {
+    "app_deployed_by_injector": false,
+    "app_namespace": "boutique",
+    "deployment": "frontend",
+    "replicas": 1,
+    "strategy": "RollingUpdate"
+  }
+}

@@ -25,6 +25,17 @@ Each fault lands as a new revision of the same deployment and is recovered with
 `kubectl rollout undo` to the revision recorded before the patch. The injector never creates or
 deletes anything, and `cleanup()` only undoes a fault it left active.
 
+A fourth family is **silent**: the pods stay ready and the app is degraded anyway. It needs a
+deployment with a `host:port` env var, so it runs only when named in `--families`.
+
+| family | what it does to the deployment |
+|---|---|
+| `bad_dependency_address` | the first `host:port` env var points at a host that cannot resolve, same port |
+
+If the pods do not stay ready after the patch, the injection is recorded as an error, not as a
+verdict. The record also says whether they were still ready right before recovery
+(`ready_before_recovery`). Ready pods do not prove the app is degraded: check that separately.
+
 The run passes when both controls stayed quiet and every fault was injected, got a verdict and
 was recovered. A fault that no rule caught is a finding about the rules, not a failed run.
 
@@ -97,12 +108,29 @@ covered by its unit tests, not yet by a live run.
 deletes the app through AIOpsLab) and the meta-alert filter above. The settle gate, the
 namespace scoping and the detection loop (`run_r1a`) ran as they are.
 
+## Silent fault run: Online Boutique, 2026-12-05
+
+Same app and rules, fresh kind cluster, deployment `frontend`, one run with
+`--families bad_dependency_address` (it broke `PRODUCT_CATALOG_SERVICE_ADDR`). Raw files are in
+[`evidence/online-boutique-20261205-silent/`](evidence/online-boutique-20261205-silent/).
+
+| step | result |
+|---|---|
+| quiet control, 600 s | quiet |
+| benign restart, 300 s | quiet |
+| `bad_dependency_address`, 600 s | **not detected**, no alert in the namespace |
+| pod ready right before recovery | yes |
+| recovered by `rollout undo` | yes |
+
+`frontend-probe.log` reads the home page through the API server proxy every 30 s, outside the
+runner. It answered before the injection, failed for the whole watch (an HTTP 500 while the pod
+was ready, except while the pod was being replaced) and answered again after recovery. So the
+loaded rules miss a broken home page. This is one injection on one app, not a detection rate.
+
 ## What this does not show
 
-- **One symptom.** All three faults leave the pod not ready, and one rule, `KubePodNotReady`,
-  caught all of them. A fault that degrades the service while every pod stays ready (a bad
-  config value, a dependency that answers slowly) is not in the generic set yet, and that is the
-  kind of fault a pod-level rule misses.
+- **Two symptoms.** Pods not ready (three families) and ready pods with a broken dependency
+  address. A dependency that answers slowly is still not in the generic set.
 - **One injection per family, one deployment, one replica.** This is a can-it-run check, not an
   admission run and not a detection rate.
 - **kind, not a managed cluster.** Nothing here ran on EKS, GKE or AKS.

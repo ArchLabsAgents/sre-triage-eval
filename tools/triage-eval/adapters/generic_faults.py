@@ -17,10 +17,16 @@ Families (each names the mechanism, none is specific to an app):
   never starts.
 - bad_image: the first container's image points at a registry that cannot resolve (RFC 2606
   `.invalid`); the pull never succeeds.
+
+Silent family (SILENT_FAMILIES): the pods stay ready and the app is degraded anyway.
+- bad_dependency_address: the first env var holding a `host:port` points at a host that cannot
+  resolve, same port. The process starts and passes its own probes; calls to that dependency fail.
+  It needs a deployment that has such a variable, so it only runs when asked for.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 from typing import Any, Callable
 
@@ -35,6 +41,11 @@ from adapters.revision_faults import (
 
 BAD_BINARY = "/sslm-fault/no-such-binary"
 BAD_IMAGE = "registry.invalid/sslm-fault/missing:0"
+BAD_HOST = "sslm-fault.invalid"
+# A literal env value naming another process: optional scheme-less hostname plus port.
+HOST_PORT = re.compile(r"^(?P<host>[A-Za-z0-9][A-Za-z0-9.-]*):(?P<port>\d{1,5})$")
+# Values that name the pod itself are listen addresses, not dependencies.
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "0.0.0.0"})
 DEFAULT_ROLLOUT_TIMEOUT_SECONDS = 300
 KUBECTL_TIMEOUT_SECONDS = 120
 
@@ -94,11 +105,40 @@ def bad_image_fault(kubectl: ExecKube, namespace: str, service: str) -> Revision
     return RevisionFault(kubectl, namespace, service, bad_image_set, bad_image_patch)
 
 
+def _env_addresses(deployment: dict):
+    """(container index, env index, name, host, port) of every literal host:port env value."""
+    for i, container in enumerate(_pod_spec(deployment).get("containers") or []):
+        for j, env in enumerate(container.get("env") or []):
+            match = HOST_PORT.match(str(env.get("value") or ""))
+            if match:
+                yield i, j, env.get("name"), match["host"], match["port"]
+
+
+def bad_dependency_address_set(deployment: dict) -> bool:
+    return any(host == BAD_HOST for *_, host, _port in _env_addresses(deployment))
+
+
+def bad_dependency_address_patch(deployment: dict) -> tuple[str, Any]:
+    for i, j, _name, host, port in _env_addresses(deployment):
+        if host not in LOCAL_HOSTS:
+            path = f"/spec/template/spec/containers/{i}/env/{j}/value"
+            return "json", [{"op": "replace", "path": path, "value": f"{BAD_HOST}:{port}"}]
+    raise RevisionFaultError("no env var holds the host:port of a dependency; nothing to break")
+
+
+def bad_dependency_address_fault(kubectl: ExecKube, namespace: str, service: str) -> RevisionFault:
+    return RevisionFault(kubectl, namespace, service, bad_dependency_address_set, bad_dependency_address_patch)
+
+
 GENERIC_FAMILIES: dict[str, Callable[[ExecKube, str, str], RevisionFault]] = {
     "unschedulable_pod": assign_fault,
     "bad_command": bad_command_fault,
     "bad_image": bad_image_fault,
+    "bad_dependency_address": bad_dependency_address_fault,
 }
+SILENT_FAMILIES = frozenset({"bad_dependency_address"})
+# What a run injects when not told otherwise: these apply to any deployment.
+DEFAULT_FAMILIES = tuple(sorted(set(GENERIC_FAMILIES) - SILENT_FAMILIES))
 
 
 class GenericFaultInjector:
@@ -134,7 +174,11 @@ class GenericFaultInjector:
 
     def prepare(self) -> dict:
         deployment = read_deployment(self.kubectl, self.namespace, self.deployment)
-        for family, predicate in (("bad_command", bad_command_set), ("bad_image", bad_image_set)):
+        for family, predicate in (
+            ("bad_command", bad_command_set),
+            ("bad_image", bad_image_set),
+            ("bad_dependency_address", bad_dependency_address_set),
+        ):
             if predicate(deployment):
                 raise RevisionFaultError(
                     f"{self.deployment!r} already carries {family} before the run: a previous run did not recover"
@@ -157,17 +201,32 @@ class GenericFaultInjector:
         # Recorded before inject(): a half-landed inject still needs recover() to put it back.
         self._active, self._active_family = fault, family
         fault.inject()
+        if family in SILENT_FAMILIES:
+            # A silent fault that takes the pod down is a different fault: never give it a verdict.
+            status = self._rollout_status()
+            if "successfully rolled out" not in status:
+                raise RevisionFaultError(f"{family!r} left {self.deployment!r} not ready: {status[-200:]!r}")
 
     def recover(self) -> dict:
         if self._active is None:
             return {"recovered": False, "reason": "no active fault"}
         fault, family = self._active, self._active_family
+        # Read before the undo: did the pods stay ready for as long as the fault was watched?
+        silent = {"ready_before_recovery": self._ready_now()} if family in SILENT_FAMILIES else {}
         detail = fault.recover()
         self._active = self._active_family = None
         status = self._rollout_status()
         if "successfully rolled out" not in status:
             raise RevisionFaultError(f"{self.deployment!r} did not become ready after recovery: {status[-200:]!r}")
-        return {"family": family, "revision_recovery": detail, "rollout": "ready"}
+        return {"family": family, "revision_recovery": detail, "rollout": "ready", **silent}
+
+    def _ready_now(self) -> bool | None:
+        try:
+            deployment = read_deployment(self.kubectl, self.namespace, self.deployment)
+        except RevisionFaultError:
+            return None
+        wanted = (deployment.get("spec") or {}).get("replicas", 1)
+        return ((deployment.get("status") or {}).get("readyReplicas") or 0) >= wanted
 
     def cleanup(self) -> dict:
         if self._active is None:
