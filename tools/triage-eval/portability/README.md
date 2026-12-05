@@ -57,6 +57,39 @@ The install script needs no AIOpsLab clone. It writes one JSON line per step wit
 On a cluster that already has the app and a Prometheus with kube-state-metrics, skip it and point
 the two URLs at the existing stack.
 
+## On EKS
+
+`eks_run.sh` does the whole run on a fresh EKS cluster: create it with eksctl, install the same
+pinned kube-prometheus-stack and the same Online Boutique manifest, run `run_portability.py`
+through port-forwards, save the evidence, delete the cluster. The only variable against the kind
+runs is the cluster.
+
+```bash
+AWS_PROFILE=<profile> bash tools/triage-eval/portability/eks_run.sh
+```
+
+It needs `aws`, `eksctl`, `kubectl`, `helm`, `curl` and the Python requirements of this directory.
+
+- **The cluster is deleted on every exit**: success, a failed step, Ctrl-C, or the time limit
+  (`MAX_MINUTES`, default 120). A failed delete prints the manual command and exits non-zero.
+  `KEEP_CLUSTER=1` is the only way to leave it up.
+- **One cluster at a time.** The cluster is tagged `purpose=sre-triage-eval-portability` and the
+  run refuses to start while one with that tag exists in the region.
+- **The operator's kubeconfig is not touched.** The cluster's kubeconfig goes into the output
+  directory.
+- **Defaults**: `us-east-2`, two `m6i.large` nodes (not burstable, so CPU credits do not add
+  throttling noise), eksctl's default Kubernetes version. All of them can be changed by env, see
+  the header of the script.
+
+Output, in `OUT_DIR` (default `./portability-eks-<timestamp>`): `install.jsonl` with one line
+per step including `delete_cluster`, `eksctl-cluster.yaml`, `cluster.txt` (versions and nodes),
+`portability.json`, `run.log` and `summary.json`. The cost in `summary.json` is wall clock times
+on-demand list prices (control plane plus nodes), an estimate. The bill is the real number. For
+a hard cap, set an AWS Budget on the account before the first run, the script does not create one.
+
+The values file is unchanged. It already disables `KubeSchedulerDown` and
+`KubeControllerManagerDown`, whose targets EKS does not expose either.
+
 ## First run: Online Boutique, 2026-12-04
 
 Target: [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo) v0.10.2,
