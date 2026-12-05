@@ -78,8 +78,14 @@ It needs `aws`, `eksctl`, `kubectl`, `helm`, `curl` and the Python requirements 
 - **The operator's kubeconfig is not touched.** The cluster's kubeconfig goes into the output
   directory.
 - **Defaults**: `us-east-2`, two `m6i.large` nodes (not burstable, so CPU credits do not add
-  throttling noise), eksctl's default Kubernetes version. All of them can be changed by env, see
-  the header of the script.
+  throttling noise), the newest Kubernetes version EKS lists in standard support. All of them can
+  be changed by env, see the header of the script. An explicit `K8S_VERSION` that EKS no longer
+  creates is refused at preflight.
+- **A create that fails before the control plane exists** (old version, quota) leaves eksctl's
+  CloudFormation stacks behind, and `eksctl delete cluster` answers 404 for them. The teardown
+  deletes those stacks instead, after waiting for any rollback to settle.
+- **Use a current eksctl.** The first attempt, with eksctl 0.187 from the retired
+  `weaveworks/tap`, asked for Kubernetes 1.30, which EKS rejects. Install it from homebrew-core.
 
 Output, in `OUT_DIR` (default `./portability-eks-<timestamp>`): `install.jsonl` with one line
 per step including `delete_cluster`, `eksctl-cluster.yaml`, `cluster.txt` (versions and nodes),
