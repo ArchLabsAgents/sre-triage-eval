@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: cmp-frontend-home
+  namespace: monitoring
+  labels: {release: sslm-kube-prometheus}
+spec:
+  jobName: cmp-frontend-home
+  interval: 15s
+  scrapeTimeout: 10s
+  module: http_2xx
+  prober:
+    url: cmp-blackbox-exporter.monitoring.svc:9115
+  targets:
+    staticConfig:
+      static: ["http://frontend.boutique.svc.cluster.local/"]

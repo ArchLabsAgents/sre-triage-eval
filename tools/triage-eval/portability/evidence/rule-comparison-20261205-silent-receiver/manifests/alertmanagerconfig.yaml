@@ -1,0 +1,22 @@
+# in the app namespace on purpose: the Alertmanager CR selects AlertmanagerConfigs from every
+# namespace and leaves the matcher strategy at its default (OnNamespace), so the operator adds
+# namespace="boutique" to this route, which is the label both alerts carry.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: cmp-delivery-test
+  namespace: boutique
+spec:
+  route:
+    receiver: cmp-test-receiver
+    matchers:
+      - {name: alertname, matchType: "=~", value: "Cmp.+"}
+    groupBy: [alertname]
+    groupWait: 10s
+    groupInterval: 1m
+    repeatInterval: 4h
+  receivers:
+    - name: cmp-test-receiver
+      webhookConfigs:
+        - url: http://host.docker.internal:9099/alerts
+          sendResolved: true

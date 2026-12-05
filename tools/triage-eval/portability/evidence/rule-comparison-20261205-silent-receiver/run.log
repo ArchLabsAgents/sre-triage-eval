@@ -1,0 +1,11 @@
+[comparison] control name=quiet
+[comparison] control name=benign_restart
+[comparison] inject family=bad_dependency_address
+[comparison] done FaultComparison(family='bad_dependency_address', critical=True, measured=True, rules={'current': RuleReading(fired=False, seconds_to_alert=None, on_time=False, delivered=None, seconds_to_delivery=None), 'candidate': RuleReading(fired=True, seconds_to_alert=87.08826804161072, on_time=True, delivered=True, seconds_to_delivery=86.26687)}, recovered=True, recover_detail={'family': 'bad_dependency_address', 'revision_recovery': {'undo_ran': True, 'to_revision': '5', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready', 'ready_before_recovery': True}, settle={'settled': True, 'watch_started_at': 1796492754.663028, 'decided_at': 1796492814.841216, 'signals': [], 'last_dirty': [], 'clean_for_seconds': 60.17818808555603}, inject_started_at='2026-12-05T17:46:54.920954+00:00', error=None)
+[comparison] inject family=bad_image
+[comparison] done FaultComparison(family='bad_image', critical=False, measured=True, rules={'current': RuleReading(fired=True, seconds_to_alert=152.12296390533447, on_time=True, delivered=True, seconds_to_delivery=148.152762), 'candidate': RuleReading(fired=True, seconds_to_alert=76.29829406738281, on_time=True, delivered=True, seconds_to_delivery=73.15083)}, recovered=True, recover_detail={'family': 'bad_image', 'revision_recovery': {'undo_ran': True, 'to_revision': '7', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready'}, settle={'settled': True, 'watch_started_at': 1796493186.788322, 'decided_at': 1796493352.965376, 'signals': [], 'last_dirty': ['alert InfoInhibitor firing pod=None'], 'clean_for_seconds': 60.15955400466919}, inject_started_at='2026-12-05T17:55:53.034625+00:00', error=None)
+{
+  "not_measured": [],
+  "reasons": [],
+  "verdict": "ship"
+}

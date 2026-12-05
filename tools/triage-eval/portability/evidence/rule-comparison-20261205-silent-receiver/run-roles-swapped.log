@@ -1,0 +1,11 @@
+[comparison] control name=quiet
+[comparison] control name=benign_restart
+[comparison] inject family=bad_dependency_address
+[comparison] done FaultComparison(family='bad_dependency_address', critical=True, measured=True, rules={'current': RuleReading(fired=True, seconds_to_alert=72.84320306777954, on_time=True, delivered=True, seconds_to_delivery=80.953053), 'candidate': RuleReading(fired=False, seconds_to_alert=None, on_time=False, delivered=None, seconds_to_delivery=None)}, recovered=True, recover_detail={'family': 'bad_dependency_address', 'revision_recovery': {'undo_ran': True, 'to_revision': '10', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready', 'ready_before_recovery': True}, settle={'settled': True, 'watch_started_at': 1796494170.0390232, 'decided_at': 1796494230.197653, 'signals': [], 'last_dirty': [], 'clean_for_seconds': 60.158628940582275}, inject_started_at='2026-12-05T18:10:30.243068+00:00', error=None)
+{
+  "not_measured": [],
+  "reasons": [
+    "candidate missed critical fault bad_dependency_address"
+  ],
+  "verdict": "block"
+}
