@@ -66,7 +66,27 @@ class World:
         return set(self.firing_alerts())
 
 
-def run(delays, *, families=("bad_image", "bad_command"), loaded=(CURRENT, CANDIDATE), **world_kwargs):
+class Receiver:
+    """DeliveryGateway double: delivers what is firing, except the roles in `drops`."""
+
+    def __init__(self, world, drops=(), unreadable=False):
+        self.world, self.drops, self.unreadable = world, drops, unreadable
+
+    def cursor(self):
+        return self.read(0)[0]
+
+    def read(self, after):
+        if self.unreadable:
+            raise R1Error("receiver unreadable")
+        stamp = "2999-01-01T00:00:00+00:00"
+        return 0, [
+            {"status": "firing", "received_at": stamp, **alert}
+            for role, alert in self.world.firing_alerts().items()
+            if role not in self.drops
+        ]
+
+
+def run(delays, *, families=("bad_image", "bad_command"), loaded=(CURRENT, CANDIDATE), receiver=None, **world_kwargs):
     clock = Clock()
     world = World(clock, delays, **world_kwargs)
     payload = run_rule_comparison(
@@ -82,6 +102,8 @@ def run(delays, *, families=("bad_image", "bad_command"), loaded=(CURRENT, CANDI
         benign_watch_seconds=60,
         alert_timeout_seconds=300,
         poll_seconds=10,
+        delivery=Receiver(world, **receiver) if receiver is not None else None,
+        delivery_timeout_seconds=40,
     )
     return payload, world
 
@@ -116,6 +138,42 @@ def test_noise_on_the_benign_restart_counts_against_the_rule_that_made_it():
 
     assert run(delays, noisy_on_restart=("candidate",))[0]["decision"]["verdict"] == "revise"
     assert run(delays, noisy_on_restart=("current",))[0]["decision"]["verdict"] == "ship"
+
+
+def test_without_a_receiver_delivery_is_reported_as_not_measured():
+    payload, _ = run({"bad_image": BOTH, "bad_command": BOTH})
+
+    assert payload["delivery_measured"] is False
+    assert payload["faults"][0]["rules"]["candidate"]["delivered"] is None
+
+
+def test_delivered_notifications_ship_and_are_recorded_per_rule():
+    payload, _ = run({"bad_image": BOTH, "bad_command": BOTH}, receiver={})
+
+    assert payload["decision"]["verdict"] == "ship"
+    assert [payload["faults"][0]["rules"][r]["delivered"] for r in ("current", "candidate")] == [True, True]
+
+
+def test_a_candidate_that_fires_on_a_critical_fault_but_is_never_delivered_blocks():
+    payload, _ = run({"bad_image": BOTH, "bad_command": BOTH}, receiver={"drops": ("candidate",)})
+
+    assert payload["decision"]["verdict"] == "block"
+    assert "not delivered" in payload["decision"]["reasons"][0]
+    assert payload["faults"][0]["rules"]["current"]["delivered"] is True
+
+
+def test_a_rule_that_never_fired_has_no_delivery_reading():
+    payload, _ = run({"bad_image": BOTH, "bad_command": {"current": 50}}, receiver={})
+
+    assert payload["faults"][1]["rules"]["candidate"]["delivered"] is None
+    assert payload["decision"]["verdict"] == "revise"
+
+
+def test_an_unreadable_receiver_is_not_measured_and_nothing_is_injected():
+    payload, world = run({"bad_image": BOTH, "bad_command": BOTH}, receiver={"unreadable": True})
+
+    assert world.injected == []
+    assert payload["decision"]["verdict"] == "inconclusive"
 
 
 def test_a_failed_recovery_stops_the_run_and_is_never_a_ship():

@@ -24,13 +24,19 @@ Verdict, in this order:
 
 One injection per family: this is evidence about these faults on this deployment, not a rate.
 Seconds are counted from the start of the injection to the poll that first saw the alert.
-Notification delivery is not measured here: reads come from Alertmanager.
+
+Without --receiver-url the readings come from Alertmanager only and say nothing about delivery.
+With it (scenarios/delivery_receiver.py, on the route under test) a rule that fired is also
+waited for at the receiver before the fault is recovered, and a notification that never arrived
+counts like a miss. --delivery-timeout-seconds must be longer than the route's group_wait, and
+longer than its group_interval when both alerts land in the same group. The lateness limit stays
+on the alert, not on the receipt: the grouping delay belongs to the route, not to the rule.
 
     python scenarios/run_rule_comparison.py --namespace boutique --deployment productcatalogservice \
         --current PodNotReady --candidate PodNotReadyFast --families bad_image bad_command \
         --critical bad_image --max-seconds 300 \
         --alertmanager-url http://127.0.0.1:9093 --prometheus-url http://127.0.0.1:9090 \
-        --out comparison.json
+        --receiver-url http://127.0.0.1:9099 --out comparison.json
 """
 
 from __future__ import annotations
@@ -50,6 +56,7 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 from adapters.generic_faults import GENERIC_FAMILIES, GenericFaultInjector  # noqa: E402
+from scenarios.delivery_receiver import DeliveryGateway, wait_for_delivery  # noqa: E402
 from scenarios.run_continuous_admission import (  # noqa: E402
     AlertGateway,
     Clock,
@@ -68,6 +75,8 @@ from scenarios.run_portability import (  # noqa: E402
 )
 
 UTC = timezone.utc
+# Above Alertmanager's default group_interval (5m), the longest a firing alert waits to be sent.
+DEFAULT_DELIVERY_TIMEOUT_SECONDS = 6 * 60
 ROLES = ("current", "candidate")
 SELECTOR = re.compile(r"^(?P<name>[A-Za-z_][A-Za-z0-9_:]*)(?:\{(?P<matchers>.*)\})?$")
 MATCHER = re.compile(r'\s*([A-Za-z_][A-Za-z0-9_]*)="([^"]*)"\s*(?:,|$)')
@@ -137,6 +146,14 @@ class RuleReading:
     fired: bool = False
     seconds_to_alert: float | None = None
     on_time: bool = False
+    # None: delivery was not measured, or the rule never fired so there was nothing to deliver.
+    delivered: bool | None = None
+    # Receiver clock against this host's clock: evidence, not part of the verdict.
+    seconds_to_delivery: float | None = None
+
+    @property
+    def caught(self) -> bool:
+        return self.on_time and self.delivered is not False
 
 
 @dataclass
@@ -162,12 +179,22 @@ def _watch_fault(
     max_seconds: float,
     timeout_seconds: float,
     poll_seconds: float,
+    delivery: DeliveryGateway | None = None,
+    delivery_timeout_seconds: float = DEFAULT_DELIVERY_TIMEOUT_SECONDS,
 ) -> None:
     before = alerts.firing_alerts()
     already = [r for r, s in selectors.items() if any(s.matches(a["alertname"], a["labels"]) for a in before.values())]
     if already:
         result.error = f"already firing before the injection: {already}"
         return
+    cursor = 0
+    if delivery is not None:
+        try:
+            cursor = delivery.cursor()
+        except Exception as exc:  # noqa: BLE001 - an unreadable receiver is not measured, and not injected
+            result.error = f"{type(exc).__name__}: {exc}"
+            return
+    receipts: dict[str, dict | None] = {}
     result.inject_started_at = datetime.now(UTC).isoformat()
     started = clock.time()
     first_seen: dict[str, float] = {}
@@ -184,6 +211,16 @@ def _watch_fault(
             if len(first_seen) == len(selectors) or clock.time() >= deadline:
                 break
             clock.sleep(min(poll_seconds, max(0.0, deadline - clock.time())))
+        if delivery is not None and first_seen:
+            # Before the recovery: an alert that resolves inside group_wait is never sent.
+            receipts = wait_for_delivery(
+                delivery,
+                cursor,
+                {r: (lambda d, s=selectors[r]: s.matches(d.get("alertname"), d.get("labels") or {})) for r in first_seen},
+                timeout_seconds=delivery_timeout_seconds,
+                poll_seconds=poll_seconds,
+                clock=clock,
+            )
         result.measured = True
     except Exception as exc:  # noqa: BLE001 - recorded, never crashes the run
         result.error = f"{type(exc).__name__}: {exc}"
@@ -206,6 +243,12 @@ def _watch_fault(
                 seconds_to_alert=seconds,
                 on_time=seconds is not None and seconds <= max_seconds,
             )
+            if delivery is not None and seconds is not None:
+                receipt = receipts.get(role)
+                result.rules[role].delivered = receipt is not None
+                if receipt is not None:
+                    sent = datetime.fromisoformat(receipt["received_at"]) - datetime.fromisoformat(result.inject_started_at)
+                    result.rules[role].seconds_to_delivery = sent.total_seconds()
 
 
 def decide(controls: list[dict], faults: list[FaultComparison]) -> dict:
@@ -220,12 +263,17 @@ def decide(controls: list[dict], faults: list[FaultComparison]) -> dict:
             unmeasured.append(f"fault {fault.family}")
             continue
         current, candidate = fault.rules["current"], fault.rules["candidate"]
-        if candidate.on_time:
+        if candidate.caught:
             continue
-        what = "was late on" if candidate.fired else "missed"
+        if not candidate.fired:
+            what = "missed"
+        elif not candidate.on_time:
+            what = "was late on"
+        else:
+            what = "fired but was not delivered on"
         if fault.critical:
             blocking.append(f"candidate {what} critical fault {fault.family}")
-        elif current.on_time:
+        elif current.caught:
             revising.append(f"candidate {what} {fault.family}, which the current rule catches in time")
     if blocking:
         verdict, reasons = "block", blocking + revising
@@ -252,6 +300,8 @@ def run_rule_comparison(
     benign_watch_seconds: float = DEFAULT_BENIGN_WATCH_MINUTES * 60,
     alert_timeout_seconds: float = DEFAULT_ALERT_TIMEOUT_SECONDS,
     poll_seconds: float = DEFAULT_POLL_SECONDS,
+    delivery: DeliveryGateway | None = None,
+    delivery_timeout_seconds: float = DEFAULT_DELIVERY_TIMEOUT_SECONDS,
     out_path: Path | None = None,
 ) -> dict:
     # Everything that can be refused is refused before the cluster is touched.
@@ -269,6 +319,8 @@ def run_rule_comparison(
         "max_seconds": max_seconds,
         "alert_timeout_seconds": alert_timeout_seconds,
         "poll_seconds": poll_seconds,
+        "delivery_measured": delivery is not None,
+        "delivery_timeout_seconds": delivery_timeout_seconds if delivery is not None else None,
         "injections_per_family": 1,
         "controls": [],
         "faults": [],
@@ -321,6 +373,8 @@ def run_rule_comparison(
                 max_seconds=max_seconds,
                 timeout_seconds=alert_timeout_seconds,
                 poll_seconds=poll_seconds,
+                delivery=delivery,
+                delivery_timeout_seconds=delivery_timeout_seconds,
             )
             _write()
             print(f"[comparison] done {result}", file=sys.stderr, flush=True)
@@ -350,6 +404,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-seconds", type=float, required=True, help="an alert after this is late")
     parser.add_argument("--alertmanager-url", required=True)
     parser.add_argument("--prometheus-url", required=True)
+    parser.add_argument("--receiver-url", help="test receiver on the route under test; measures delivery")
+    parser.add_argument("--delivery-timeout-seconds", type=float, default=DEFAULT_DELIVERY_TIMEOUT_SECONDS)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--quiet-minutes", type=float, default=DEFAULT_QUIET_MINUTES)
     parser.add_argument("--benign-watch-minutes", type=float, default=DEFAULT_BENIGN_WATCH_MINUTES)
@@ -369,6 +425,8 @@ def main(argv: list[str] | None = None) -> int:
         benign_watch_seconds=args.benign_watch_minutes * 60,
         alert_timeout_seconds=args.alert_timeout_seconds,
         poll_seconds=args.poll_seconds,
+        delivery=DeliveryGateway(args.receiver_url) if args.receiver_url else None,
+        delivery_timeout_seconds=args.delivery_timeout_seconds,
         out_path=args.out,
     )
     print(json.dumps(payload["decision"], indent=2, sort_keys=True))
