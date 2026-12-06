@@ -220,7 +220,8 @@ deployment `frontend`, `--families bad_dependency_address`. Raw files are in
 
 Same result as kind. `frontend-probe.log` reads the home page through the API server proxy
 every 30 s, outside the runner: it answered for the 20 minutes before the injection, failed on
-all 19 reads after it while the pod stayed ready, and answered again after recovery. 60 min wall
+all 19 reads after it (18 with the pod ready, the last one while the pod was being replaced
+by the recovery) and answered again after recovery. 60 min wall
 clock, estimated US$0.29.
 
 ## What this does not show
