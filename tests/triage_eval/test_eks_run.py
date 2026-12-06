@@ -46,6 +46,8 @@ STUBS = {
         echo "kubectl $*" >> "$STUB_LOG"
         case "$*" in
           *port-forward*) echo $$ >> "$STUB_PF_PIDS"; exec sleep 300 ;;
+          *"get --raw"*) exit "${STUB_PROBE_RC:-0}" ;;
+          *"jsonpath={.status.readyReplicas}"*) echo "${STUB_READY-1}" ;;
           *"--dry-run=client"*) echo "kind: Namespace" ;;
           *"-f -"*) cat > /dev/null ;;
         esac
@@ -282,3 +284,59 @@ def test_failed_stack_cleanup_is_loud(sandbox):
     assert result.returncode == 1
     assert "may still be billing" in result.stderr
     assert "eksctl-sre-eval-portability-*" in result.stderr
+
+
+def _probe_lines(out_dir):
+    log = out_dir / "service-probe.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_no_probe_by_default(sandbox):
+    result, calls, out_dir = _run(sandbox)
+
+    assert result.returncode == 0, result.stderr
+    assert not (out_dir / "service-probe.log").exists()
+    assert not any("get --raw" in c for c in calls)
+
+
+def test_probe_reads_the_service_during_the_run_and_stops_with_it(sandbox):
+    result, calls, out_dir = _run(sandbox, PROBE_SERVICE="frontend:80", PROBE_SECONDS="0.2", STUB_RUN_SLEEP="1")
+
+    assert result.returncode == 0, result.stderr
+    raw = [c for c in calls if "get --raw" in c]
+    assert raw and "/api/v1/namespaces/boutique/services/frontend:80/proxy/" in raw[0]
+    lines = _probe_lines(out_dir)
+    assert len(lines) >= 2
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ answer=ok ready=1", line) for line in lines)
+    time.sleep(0.8)
+    assert _probe_lines(out_dir) == lines, "the probe outlived the run"
+    assert len(_deletes(calls)) == 1
+
+
+def test_probe_records_a_failing_service_with_ready_pods(sandbox):
+    result, _, out_dir = _run(
+        sandbox, PROBE_SERVICE="frontend:80", PROBE_SECONDS="0.2", STUB_RUN_SLEEP="0.6", STUB_PROBE_RC="1"
+    )
+
+    assert result.returncode == 0, result.stderr
+    lines = _probe_lines(out_dir)
+    assert lines and all(line.endswith("answer=fail ready=1") for line in lines)
+
+
+def test_probe_counts_no_ready_replica_as_zero(sandbox):
+    _, _, out_dir = _run(sandbox, PROBE_SERVICE="frontend:80", PROBE_SECONDS="0.2", STUB_RUN_SLEEP="0.6", STUB_READY="")
+
+    lines = _probe_lines(out_dir)
+    assert lines and all(line.endswith("ready=0") for line in lines)
+
+
+def test_probe_is_stopped_when_the_run_fails(sandbox):
+    result, calls, out_dir = _run(
+        sandbox, PROBE_SERVICE="frontend:80", PROBE_SECONDS="0.2", STUB_RUN_SLEEP="0.6", STUB_RUN_RC="3"
+    )
+
+    assert result.returncode != 0
+    lines = _probe_lines(out_dir)
+    time.sleep(0.8)
+    assert _probe_lines(out_dir) == lines
+    assert len(_deletes(calls)) == 1
