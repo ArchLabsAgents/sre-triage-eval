@@ -1,0 +1,16 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: sre-eval-portability
+  region: us-east-2
+  version: "1.37"
+  tags:
+    purpose: sre-triage-eval-portability
+managedNodeGroups:
+  - name: workers
+    instanceType: m6i.large
+    desiredCapacity: 2
+    minSize: 2
+    maxSize: 2
+    tags:
+      purpose: sre-triage-eval-portability

@@ -204,14 +204,33 @@ The first attempt failed before the control plane existed: eksctl 0.187 asked fo
 1.30, which EKS no longer creates. It cost nothing and is not in the evidence. The preflight
 now picks the version from the EKS API (see "On EKS" above).
 
+## EKS silent fault run: Online Boutique, 2026-12-05
+
+The silent fault from the kind run, on a second fresh EKS cluster (1.37, two `m6i.large`):
+deployment `frontend`, `--families bad_dependency_address`. Raw files are in
+[`evidence/online-boutique-eks-20261205-silent/`](evidence/online-boutique-eks-20261205-silent/).
+
+| step | result |
+|---|---|
+| quiet control, 600 s | quiet |
+| benign restart, 300 s | quiet |
+| `bad_dependency_address`, 600 s | **not detected**, no alert in the namespace |
+| pod ready right before recovery | yes |
+| recovered by `rollout undo` | yes |
+
+Same result as kind. `frontend-probe.log` reads the home page through the API server proxy
+every 30 s, outside the runner: it answered for the 20 minutes before the injection, failed on
+all 19 reads after it while the pod stayed ready, and answered again after recovery. 60 min wall
+clock, estimated US$0.29.
+
 ## What this does not show
 
 - **Two symptoms.** Pods not ready (three families) and ready pods with a broken dependency
   address. A dependency that answers slowly is still not in the generic set.
 - **One injection per family, one deployment, one replica.** This is a can-it-run check, not an
   admission run and not a detection rate.
-- **One managed cluster, one run.** EKS ran once with the pinned-app families. GKE and AKS
-  did not run, and the silent fault did not run on EKS.
+- **One managed provider, one run per fault set.** EKS ran once with the pinned-app families
+  and once with the silent fault. GKE and AKS did not run.
 - **No notification delivery.** Detection is read from Alertmanager's API. Whether the
   notification reaches a receiver is not measured in this run.
 - **No rule comparison.** The run measures the rules that are loaded. Comparing a current rule
