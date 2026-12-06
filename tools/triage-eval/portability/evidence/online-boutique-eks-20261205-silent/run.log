@@ -1,0 +1,22 @@
+[portability] control_start name=quiet watch_seconds=600.0
+[portability] control_done name=quiet verdict=quiet error=None
+[portability] control_start name=benign_restart watch_seconds=300.0
+[portability] control_done name=benign_restart verdict=quiet error=None
+[r1a] prepare_start families=['bad_dependency_address']
+[r1a] prepare_done app_namespace=boutique
+[r1a] settle family=bad_dependency_address settled=True signals=[]
+[r1a] inject_start family=bad_dependency_address
+[r1a] alert_wait_done family=bad_dependency_address verdict=not_detected alerts=[]
+[r1a] family_done family=bad_dependency_address FamilyDetectability(family='bad_dependency_address', injected=True, recovered=True, recover_detail={'family': 'bad_dependency_address', 'revision_recovery': {'undo_ran': True, 'to_revision': '2', 'strategy_restored': 'RollingUpdate'}, 'rollout': 'ready', 'ready_before_recovery': True}, observed_alerts=[], verdict='not_detected', error=None, settle={'settled': True, 'watch_started_at': 1796515011.570752, 'decided_at': 1796515072.467207, 'signals': [], 'last_dirty': [], 'clean_for_seconds': 60.89645504951477}, inject_started_at='2026-12-05T23:57:53.818915+00:00', alert_observed_at=None)
+[r1a] cleanup_start
+[r1a] cleanup_done
+{
+  "controls_quiet": true,
+  "detected": [],
+  "faults_measured": true,
+  "not_detected": [
+    "bad_dependency_address"
+  ],
+  "not_measured": [],
+  "portable": true
+}

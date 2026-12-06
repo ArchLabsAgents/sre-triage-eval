@@ -1,0 +1,39 @@
+{
+  "wall_clock_seconds": 3620,
+  "steps": {
+    "preflight": {
+      "seconds": 1,
+      "exit_code": 0
+    },
+    "create_cluster": {
+      "seconds": 751,
+      "exit_code": 0
+    },
+    "cluster_facts": {
+      "seconds": 2,
+      "exit_code": 0
+    },
+    "monitoring": {
+      "seconds": 78,
+      "exit_code": 0
+    },
+    "deploy_app": {
+      "seconds": 20,
+      "exit_code": 0
+    },
+    "wait_app": {
+      "seconds": 37,
+      "exit_code": 0
+    },
+    "run_portability": {
+      "seconds": 1876,
+      "exit_code": 0
+    },
+    "delete_cluster": {
+      "seconds": 849,
+      "exit_code": 0
+    }
+  },
+  "estimated_cost_usd": 0.29,
+  "cost_note": "on-demand list prices times wall clock, an estimate; the bill is the source of truth"
+}

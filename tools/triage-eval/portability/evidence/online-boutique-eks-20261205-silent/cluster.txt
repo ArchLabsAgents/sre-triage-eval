@@ -1,0 +1,7 @@
+Client Version: v1.30.3
+Kustomize Version: v5.0.4-0.20230601165947-6ce0bf390ce3
+Server Version: v1.37.1-eks-91f89a9
+
+NAME                                           STATUS   ROLES    AGE   VERSION               INTERNAL-IP      EXTERNAL-IP     OS-IMAGE                        KERNEL-VERSION                            CONTAINER-RUNTIME
+ip-192-168-40-151.us-east-2.compute.internal   Ready    <none>   54s   v1.37.1-eks-9adbfea   192.168.40.151   3.144.24.222    Amazon Linux 2023.12.20261118   6.18.62-127.179.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
+ip-192-168-77-5.us-east-2.compute.internal     Ready    <none>   53s   v1.37.1-eks-9adbfea   192.168.77.5     18.116.53.251   Amazon Linux 2023.12.20261118   6.18.62-127.179.amzn2023.x86_64 (amd64)   containerd://2.3.7+unknown
