@@ -87,6 +87,16 @@ It needs `aws`, `eksctl`, `kubectl`, `helm`, `curl` and the Python requirements 
 - **Use a current eksctl.** The first attempt, with eksctl 0.187 from the retired
   `weaveworks/tap`, asked for Kubernetes 1.30, which EKS rejects. Install it from homebrew-core.
 
+- **A fault that raises no alert needs an outside read.** `PROBE_SERVICE=frontend:80` reads that
+  service through the API server proxy every `PROBE_SECONDS` (default 30) for the whole run and
+  writes `service-probe.log`, one line per read: `answer=ok|fail` and the ready replicas of the
+  deployment under test. It is off by default. The silent fault run is one command:
+
+  ```bash
+  AWS_PROFILE=<profile> APP_DEPLOYMENT=frontend PROBE_SERVICE=frontend:80 \
+    RUN_ARGS="--families bad_dependency_address" bash tools/triage-eval/portability/eks_run.sh
+  ```
+
 Output, in `OUT_DIR` (default `./portability-eks-<timestamp>`): `install.jsonl` with one line
 per step including `delete_cluster`, `eksctl-cluster.yaml`, `cluster.txt` (versions and nodes),
 `portability.json`, `run.log` and `summary.json`. The cost in `summary.json` is wall clock times
@@ -219,7 +229,8 @@ deployment `frontend`, `--families bad_dependency_address`. Raw files are in
 | recovered by `rollout undo` | yes |
 
 Same result as kind. `frontend-probe.log` reads the home page through the API server proxy
-every 30 s, outside the runner: it answered for the 20 minutes before the injection, failed on
+every 30 s, outside the runner (a loose script on that day, `PROBE_SERVICE` now does the same
+and writes `answer=` where this log says `home=`): it answered for the 20 minutes before the injection, failed on
 all 19 reads after it (18 with the pod ready, the last one while the pod was being replaced
 by the recovery) and answered again after recovery. 60 min wall
 clock, estimated US$0.29.

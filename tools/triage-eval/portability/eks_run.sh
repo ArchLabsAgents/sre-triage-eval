@@ -32,6 +32,12 @@
 #   APP_MANIFEST      default: Online Boutique v0.10.2 release manifest (pinned tag)
 #   OUT_DIR           default: ./portability-eks-<UTC timestamp>
 #   RUN_ARGS          extra arguments passed to run_portability.py, word-split
+#   PROBE_SERVICE     default: empty, no probe. "<service>:<port>" in APP_NAMESPACE, e.g. frontend:80:
+#                     the service is read through the API server proxy for the whole run, outside
+#                     the runner, into $OUT_DIR/service-probe.log. A fault that raises no alert
+#                     needs this to show the app was broken at all.
+#   PROBE_PATH        default: /
+#   PROBE_SECONDS     default: 30, pause between two reads
 set -euo pipefail
 
 : "${AWS_PROFILE:?set AWS_PROFILE to the account this run should bill}"
@@ -52,6 +58,9 @@ APP_MANIFEST="${APP_MANIFEST:-https://raw.githubusercontent.com/GoogleCloudPlatf
 APP_READY_TIMEOUT="${APP_READY_TIMEOUT:-900s}"
 OUT_DIR="${OUT_DIR:-$PWD/portability-eks-$(date -u +%Y%m%dT%H%M%SZ)}"
 RUN_ARGS="${RUN_ARGS:-}"
+PROBE_SERVICE="${PROBE_SERVICE:-}"
+PROBE_PATH="${PROBE_PATH:-/}"
+PROBE_SECONDS="${PROBE_SECONDS:-30}"
 
 TAG_KEY="purpose"
 TAG_VALUE="sre-triage-eval-portability"
@@ -82,6 +91,7 @@ CREATED=0
 CHILD=""
 WATCHDOG=""
 PORT_FORWARDS=()
+PROBE=""
 RUN_STARTED="$(date +%s)"
 
 log() { echo "[eks-run] $*" >&2; }
@@ -118,6 +128,7 @@ teardown() {
   [[ -n "$WATCHDOG" ]] && kill_tree "$WATCHDOG"
   [[ -n "$CHILD" ]] && kill_tree "$CHILD"
   for pid in "${PORT_FORWARDS[@]}"; do kill "$pid" 2>/dev/null || true; done
+  [[ -n "$PROBE" ]] && kill_tree "$PROBE"
 
   if [[ "$CREATED" == "1" ]]; then
     if [[ "$KEEP_CLUSTER" == "1" ]]; then
@@ -320,6 +331,20 @@ port_forward() {
   return 1
 }
 
+# One line per read: whether the service answered and how many replicas of the deployment under
+# test were ready at that moment. "fail" with ready replicas is the silent fault.
+service_probe() {
+  local answer ready
+  while true; do
+    if kubectl get --raw "/api/v1/namespaces/$APP_NAMESPACE/services/$PROBE_SERVICE/proxy$PROBE_PATH" \
+      --request-timeout=15s >/dev/null 2>&1; then answer=ok; else answer=fail; fi
+    ready="$(kubectl -n "$APP_NAMESPACE" get deployment "$APP_DEPLOYMENT" \
+      -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" || ready=""
+    echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) answer=$answer ready=${ready:-0}" >> "$OUT_DIR/service-probe.log"
+    sleep "$PROBE_SECONDS"
+  done
+}
+
 run_portability() {
   # shellcheck disable=SC2086
   (cd "$TRIAGE_DIR" && python3 scenarios/run_portability.py \
@@ -348,5 +373,10 @@ step monitoring monitoring
 step deploy_app deploy_app
 step wait_app wait_app
 port_forward
+if [[ -n "$PROBE_SERVICE" ]]; then
+  log "probing service $PROBE_SERVICE every ${PROBE_SECONDS}s"
+  service_probe &
+  PROBE=$!
+fi
 step run_portability run_portability
 log "evidence in $OUT_DIR"
